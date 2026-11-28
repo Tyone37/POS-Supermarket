@@ -26,14 +26,14 @@ public class PromotionService {
         this.db = db;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<Map<String, Object>> list(String actor) {
         PosSupport.actor(db, actor, "MANAGER");
         Timestamp now = PosSupport.now();
         return db.promotions().stream().map(row -> enrich(row, now, false)).toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Map<String, Object> get(String actor, long id) {
         PosSupport.actor(db, actor, "MANAGER");
         var promo = db.promotion(id, false)

@@ -211,8 +211,15 @@ public class PosController {
 
     @PostMapping("/sales/{id}/quantity")
     public String quantity(Principal actor, @PathVariable long id, @RequestParam long itemId,
-                           @RequestParam String quantity, @RequestParam(defaultValue = "false") boolean confirmed) {
-        sales.quantity(actor.getName(), id, itemId, quantity, confirmed);
+                           @RequestParam String quantity, @RequestParam(defaultValue = "false") boolean confirmed,
+                           RedirectAttributes flash) {
+        var update = sales.quantity(actor.getName(), id, itemId, quantity, confirmed);
+        if (update.confirmationRequired()) {
+            return "redirect:/sales/" + id + "/remove/" + itemId + "?stockChanged=true";
+        }
+        if (update.message() != null) {
+            flash.addFlashAttribute("message", update.message());
+        }
         return "redirect:/sales/" + id;
     }
 
@@ -260,12 +267,17 @@ public class PosController {
     }
 
     @GetMapping("/sales/{id}/remove/{itemId}")
-    public String removeConfirm(Principal actor, @PathVariable long id, @PathVariable long itemId, Model model) {
+    public String removeConfirm(Principal actor, @PathVariable long id, @PathVariable long itemId,
+                                @RequestParam(defaultValue = "false") boolean stockChanged, Model model) {
         var order = sales.view(actor.getName(), id);
         if (!Boolean.TRUE.equals(order.get("shift_open"))) { return "redirect:/shifts"; }
         if (!"DRAFT".equals(order.get("status"))) { return "redirect:/sales/" + id; }
         var item = sales.items(actor.getName(), id).stream().filter(row -> ((Number) row.get("id")).longValue() == itemId)
                 .findFirst().orElseThrow(() -> new BusinessException("Dòng sản phẩm không thuộc đơn hàng."));
+        if (stockChanged) {
+            model.addAttribute("error", "Sản phẩm đã hết hàng hoặc tồn khả dụng không đủ một đơn vị bán. "
+                    + "Chỉ xóa dòng sau khi bạn xác nhận; chọn Hủy bỏ để giữ nguyên giỏ.");
+        }
         return confirm(model, "Xóa " + item.get("product_name_snapshot") + " khỏi đơn?",
                 "/sales/" + id + "/remove", "/sales/" + id, itemId);
     }

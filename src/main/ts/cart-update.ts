@@ -7,14 +7,19 @@
   const notice = document.createElement('div');
   notice.dataset.cartNotice = ''; notice.hidden = true; notice.setAttribute('aria-live', 'polite');
   root.querySelector('.pagehead')?.after(notice);
-  const message = (text: string): void => {
-    notice.textContent = text; notice.className = 'notice danger'; notice.hidden = false;
+  const message = (text: string, variant = 'danger'): void => {
+    notice.textContent = text; notice.className = `notice ${variant}`; notice.hidden = false;
   };
   const patchCart = (html: string): boolean => {
     const page = new DOMParser().parseFromString(html, 'text/html');
     const next = page.querySelector<HTMLElement>('main[data-cart] .cart');
     const current = root.querySelector<HTMLElement>('.cart');
     if (!next || !current) return false;
+    const feedback = page.querySelector<HTMLElement>('[data-cart-feedback] .notice');
+    root.querySelector('[data-cart-feedback]')?.replaceChildren();
+    if (feedback?.textContent?.trim()) {
+      message(feedback.textContent.trim(), feedback.classList.contains('danger') ? 'danger' : 'warning');
+    }
     const scrollTop = current.querySelector('.cart-items')?.scrollTop ?? 0;
     current.replaceChildren(...Array.from(next.childNodes));
     const items = current.querySelector('.cart-items');

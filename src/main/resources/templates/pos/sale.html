@@ -56,7 +56,9 @@
               >
             </div>
           </div>
-          <div th:replace="~{layout/pos :: feedback}"></div>
+          <div data-cart-feedback>
+            <div th:replace="~{layout/pos :: feedback}"></div>
+          </div>
           <div class="pos-layout">
             <div class="pos-catalog">
               <form

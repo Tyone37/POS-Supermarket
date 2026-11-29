@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pos.config.TransferSettings;
 import pos.dto.Forms;
+import pos.dto.QuantityUpdate;
 import pos.exception.BusinessException;
 import pos.repository.PosRepository;
 
@@ -190,7 +191,7 @@ public class SaleService {
     }
 
     @Transactional
-    public void quantity(String username, long id, long itemId, String input, boolean confirmed) {
+    public QuantityUpdate quantity(String username, long id, long itemId, String input, boolean confirmed) {
         var order = ownedOrder(username, id);
         editable(order);
         var items = db.items(id);
@@ -198,6 +199,7 @@ public class SaleService {
                 .orElseThrow(() -> new BusinessException("Dòng sản phẩm không thuộc đơn hàng."));
         var product = db.product(PosSupport.id(item, "product_id"), true).orElseThrow();
         BigDecimal quantity = PosSupport.quantity(input, ((Number) product.get("quantity_scale")).intValue(), "Số lượng");
+        String notice = null;
         if (quantity.signum() == 0) {
             if (!confirmed) {
                 throw new BusinessException("Giảm về 0 cần xác nhận xóa dòng sản phẩm.");
@@ -207,9 +209,25 @@ public class SaleService {
             if (quantity.compareTo(BigDecimal.ONE) < 0) {
                 throw new BusinessException("Số lượng nhỏ nhất là 1; chọn xóa dòng nếu không mua.");
             }
+            BigDecimal previous = (BigDecimal) item.get("quantity");
+            BigDecimal available = ((BigDecimal) product.get("stock_quantity"))
+                    .subtract((BigDecimal) product.get("reserved_quantity"))
+                    .setScale(((Number) product.get("quantity_scale")).intValue(), RoundingMode.DOWN);
+            // Only a reduction may reconcile a stale cart; adding more must still be rejected.
+            if (quantity.compareTo(previous) < 0 && quantity.compareTo(available) > 0) {
+                if (available.compareTo(BigDecimal.ONE) < 0) {
+                    return new QuantityUpdate(previous,
+                            "Sản phẩm đã hết hàng hoặc tồn khả dụng không đủ một đơn vị bán. Vui lòng xác nhận xóa dòng.", true);
+                }
+                quantity = available;
+                notice = "Tồn kho khả dụng đã thay đổi. Số lượng " + product.get("name") + " được điều chỉnh từ "
+                        + previous.stripTrailingZeros().toPlainString() + " xuống "
+                        + quantity.stripTrailingZeros().toPlainString() + ". Tổng tiền đã được cập nhật.";
+            }
             updateQuantity(item, product, quantity, isAutoPromoAllowed(order, items));
         }
         finishCartEdit(order);
+        return new QuantityUpdate(quantity, notice, false);
     }
 
     private void recalculate(long order) {

@@ -97,6 +97,7 @@
                         <configuration>
                             <includes>
                                 <include>**/automation/*.java</include>
+                                <include>**/automation/sprint2_autotest_toan/*.java</include>
                             </includes>
                         </configuration>
                     </plugin>

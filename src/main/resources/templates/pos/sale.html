@@ -58,6 +58,18 @@
           </div>
           <div data-cart-feedback>
             <div th:replace="~{layout/pos :: feedback}"></div>
+            <div class="notice danger" role="alert" th:if="${checkoutIssues != null and !#lists.isEmpty(checkoutIssues)}">
+              <div>
+                <strong>Chưa thể thanh toán. Vui lòng kiểm tra các sản phẩm sau:</strong>
+                <ul>
+                  <li th:each="issue : ${checkoutIssues}">
+                    <strong th:text="${issue.productName}"></strong>
+                    <span th:text="' — Trong giỏ: ' + ${issue.requestedQuantity.stripTrailingZeros().toPlainString()} + ', khả dụng: ' + ${issue.availableQuantity.stripTrailingZeros().toPlainString()} + '. '"></span>
+                    <span th:text="${issue.reason}"></span>
+                  </li>
+                </ul>
+              </div>
+            </div>
           </div>
           <div class="pos-layout">
             <div class="pos-catalog">

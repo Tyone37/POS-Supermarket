@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pos.config.TransferSettings;
 import pos.dto.Forms;
+import pos.dto.CheckoutIssue;
 import pos.dto.QuantityUpdate;
 import pos.exception.BusinessException;
 import pos.repository.PosRepository;
@@ -89,6 +90,33 @@ public class SaleService {
         var shift = db.shift(PosSupport.id(order, "shift_id")).orElseThrow();
         order.put("shift_open", "OPEN".equals(shift.get("status")));
         return order;
+    }
+
+    @Transactional
+    public List<CheckoutIssue> checkoutIssues(String username, long id) {
+        var order = ownedOrder(username, id);
+        editable(order);
+        var issues = new java.util.ArrayList<CheckoutIssue>();
+        for (var item : db.items(id)) {
+            var product = db.product(PosSupport.id(item, "product_id"), false);
+            BigDecimal quantity = (BigDecimal) item.get("quantity");
+            String name = String.valueOf(item.get("product_name_snapshot"));
+            BigDecimal available = product.map(row -> ((BigDecimal) row.get("stock_quantity"))
+                    .subtract((BigDecimal) row.get("reserved_quantity")).max(BigDecimal.ZERO))
+                    .orElse(BigDecimal.ZERO);
+            String reason = null;
+            if (product.isEmpty()) {
+                reason = "Sản phẩm không còn tồn tại. Vui lòng xóa khỏi đơn hàng.";
+            } else if (!"ACTIVE".equals(product.get().get("status"))) {
+                reason = "Sản phẩm đã ngừng bán. Vui lòng xóa khỏi đơn hàng.";
+            } else if (quantity.compareTo(available) > 0) {
+                reason = "Tồn kho khả dụng không đủ. Vui lòng điều chỉnh số lượng hoặc xóa dòng.";
+            }
+            if (reason != null) {
+                issues.add(new CheckoutIssue(PosSupport.id(item, "id"), name, quantity, available, reason));
+            }
+        }
+        return List.copyOf(issues);
     }
 
     @Transactional
@@ -206,6 +234,10 @@ public class SaleService {
             }
             db.removeItem(itemId);
         } else {
+            if (!"ACTIVE".equals(product.get("status"))) {
+                throw new BusinessException("Sản phẩm " + product.get("name")
+                        + " đã ngừng bán. Vui lòng xóa sản phẩm khỏi đơn hàng.");
+            }
             if (quantity.compareTo(BigDecimal.ONE) < 0) {
                 throw new BusinessException("Số lượng nhỏ nhất là 1; chọn xóa dòng nếu không mua.");
             }

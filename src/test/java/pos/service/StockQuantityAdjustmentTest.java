@@ -154,6 +154,25 @@ class StockQuantityAdjustmentTest {
         when(db.shift(20)).thenReturn(Optional.of(Map.of("id", 20L, "account_id", 1L, "status", "CLOSED")));
         assertThrows(BusinessException.class, () -> sales.quantity("cashier", 10, 30, "9", false)); noCartWrites();
     }
+    @Test void stoppedProductWithEnoughStockRejectsReductionWithExactReason() {
+        product.put("status", "STOPPED"); product.put("name", "Bánh thử 1"); line.put("quantity", new BigDecimal("4"));
+        var error = assertThrows(BusinessException.class, () -> sales.quantity("cashier", 10, 30, "3", false));
+        assertEquals("Sản phẩm Bánh thử 1 đã ngừng bán. Vui lòng xóa sản phẩm khỏi đơn hàng.", error.getMessage());
+        money("4", line.get("quantity")); assertEquals("DRAFT", order.get("status")); noCartWrites();
+    }
+    @Test void stoppedStatusWinsWhenStockIsAlsoZero() {
+        product.put("status", "STOPPED"); product.put("stock_quantity", BigDecimal.ZERO);
+        var error = assertThrows(BusinessException.class, () -> sales.quantity("cashier", 10, 30, "9", false));
+        assertTrue(error.getMessage().contains("ngừng bán")); noCartWrites();
+    }
+    @Test void stoppedProductCanBeRemovedAfterConfirmation() {
+        product.put("status", "STOPPED"); sales.quantity("cashier", 10, 30, "0", true);
+        assertTrue(items.isEmpty()); money("0", order.get("total_amount")); verify(db).removeItem(30);
+    }
+    @Test void stoppedProductStillRequiresConfirmationForRemoval() {
+        product.put("status", "STOPPED");
+        assertThrows(BusinessException.class, () -> sales.quantity("cashier", 10, 30, "0", false)); noCartWrites();
+    }
     @Test void lineFromAnotherOrderCannotBeAdjusted() {
         assertThrows(BusinessException.class, () -> sales.quantity("cashier", 10, 99, "9", false)); noCartWrites();
     }

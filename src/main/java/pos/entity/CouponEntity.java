@@ -41,6 +41,17 @@ public class CouponEntity {
     @Column(name = "lifecycle_status", nullable = false, length = 10)
     private String lifecycleStatus;
 
+    @Column(name = "scope", nullable = false, length = 10)
+    private String scope = "ORDER";
+
+    @Column(name = "product_id")
+    private Long productId;
+
+    public String getScope() { return scope; }
+    public void setScope(String scope) { this.scope = scope; }
+    public Long getProductId() { return productId; }
+    public void setProductId(Long productId) { this.productId = productId; }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getCode() { return code; }

@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pos.config.TransferSettings;
 import pos.dto.Forms;
+import pos.dto.CheckoutIssue;
+import pos.dto.QuantityUpdate;
 import pos.exception.BusinessException;
 import pos.repository.PosRepository;
 
@@ -47,7 +49,8 @@ public class SaleService {
         String key = PosSupport.requestKey(requestKey);
         var replay = db.orderByKey(key);
         if (replay.isPresent()) {
-            ownedOrder(username, PosSupport.id(replay.get(), "id"));
+            var order = ownedOrder(username, PosSupport.id(replay.get(), "id"));
+            requireOpen(db.shift(PosSupport.id(order, "shift_id")).orElseThrow());
             return PosSupport.id(replay.get(), "id");
         }
         long employee = PosSupport.id(db.employee(PosSupport.id(actor, "id"))
@@ -85,8 +88,50 @@ public class SaleService {
     public Map<String, Object> view(String username, long id) {
         var order = ownedOrder(username, id);
         var shift = db.shift(PosSupport.id(order, "shift_id")).orElseThrow();
-        order.put("shift_open", "OPEN".equals(shift.get("status")));
+        boolean shiftOpen = "OPEN".equals(shift.get("status"));
+        if (shiftOpen && "DRAFT".equals(order.get("status"))) {
+            var items = db.items(id);
+            if (!items.isEmpty()) {
+                var now = PosSupport.now();
+                String mode = currentDiscountMode(order, items);
+                boolean refreshed = "COUPON".equals(mode)
+                        ? refreshOrderCoupon(order, items, now)
+                        : (!"DIRECT_ITEM".equals(mode) && !"DIRECT_ORDER".equals(mode)
+                                && refreshOrderPromotions(id, items, now));
+                if (refreshed) {
+                    order = ownedOrder(username, id);
+                }
+            }
+        }
+        order.put("shift_open", shiftOpen);
         return order;
+    }
+
+    @Transactional
+    public List<CheckoutIssue> checkoutIssues(String username, long id) {
+        var order = ownedOrder(username, id);
+        editable(order);
+        var issues = new java.util.ArrayList<CheckoutIssue>();
+        for (var item : db.items(id)) {
+            var product = db.product(PosSupport.id(item, "product_id"), false);
+            BigDecimal quantity = (BigDecimal) item.get("quantity");
+            String name = String.valueOf(item.get("product_name_snapshot"));
+            BigDecimal available = product.map(row -> ((BigDecimal) row.get("stock_quantity"))
+                    .subtract((BigDecimal) row.get("reserved_quantity")).max(BigDecimal.ZERO))
+                    .orElse(BigDecimal.ZERO);
+            String reason = null;
+            if (product.isEmpty()) {
+                reason = "Sản phẩm không còn tồn tại. Vui lòng xóa khỏi đơn hàng.";
+            } else if (!"ACTIVE".equals(product.get().get("status"))) {
+                reason = "Sản phẩm đã ngừng bán. Vui lòng xóa khỏi đơn hàng.";
+            } else if (quantity.compareTo(available) > 0) {
+                reason = "Tồn kho khả dụng không đủ. Vui lòng điều chỉnh số lượng hoặc xóa dòng.";
+            }
+            if (reason != null) {
+                issues.add(new CheckoutIssue(PosSupport.id(item, "id"), name, quantity, available, reason));
+            }
+        }
+        return List.copyOf(issues);
     }
 
     @Transactional
@@ -151,7 +196,7 @@ public class SaleService {
             BigDecimal lineTotal = gross.subtract(discount);
             db.createItem(id, product, BigDecimal.ONE, discount, lineTotal, promoId, promoCode, promoName);
         }
-        recalculate(id);
+        finishCartEdit(order);
     }
 
     private void available(Map<String, Object> product, BigDecimal quantity) {
@@ -189,7 +234,7 @@ public class SaleService {
     }
 
     @Transactional
-    public void quantity(String username, long id, long itemId, String input, boolean confirmed) {
+    public QuantityUpdate quantity(String username, long id, long itemId, String input, boolean confirmed) {
         var order = ownedOrder(username, id);
         editable(order);
         var items = db.items(id);
@@ -197,18 +242,39 @@ public class SaleService {
                 .orElseThrow(() -> new BusinessException("Dòng sản phẩm không thuộc đơn hàng."));
         var product = db.product(PosSupport.id(item, "product_id"), true).orElseThrow();
         BigDecimal quantity = PosSupport.quantity(input, ((Number) product.get("quantity_scale")).intValue(), "Số lượng");
+        String notice = null;
         if (quantity.signum() == 0) {
             if (!confirmed) {
                 throw new BusinessException("Giảm về 0 cần xác nhận xóa dòng sản phẩm.");
             }
             db.removeItem(itemId);
         } else {
+            if (!"ACTIVE".equals(product.get("status"))) {
+                throw new BusinessException("Sản phẩm " + product.get("name")
+                        + " đã ngừng bán. Vui lòng xóa sản phẩm khỏi đơn hàng.");
+            }
             if (quantity.compareTo(BigDecimal.ONE) < 0) {
                 throw new BusinessException("Số lượng nhỏ nhất là 1; chọn xóa dòng nếu không mua.");
             }
+            BigDecimal previous = (BigDecimal) item.get("quantity");
+            BigDecimal available = ((BigDecimal) product.get("stock_quantity"))
+                    .subtract((BigDecimal) product.get("reserved_quantity"))
+                    .setScale(((Number) product.get("quantity_scale")).intValue(), RoundingMode.DOWN);
+            // Only a reduction may reconcile a stale cart; adding more must still be rejected.
+            if (quantity.compareTo(previous) < 0 && quantity.compareTo(available) > 0) {
+                if (available.compareTo(BigDecimal.ONE) < 0) {
+                    return new QuantityUpdate(previous,
+                            "Sản phẩm đã hết hàng hoặc tồn khả dụng không đủ một đơn vị bán. Vui lòng xác nhận xóa dòng.", true);
+                }
+                quantity = available;
+                notice = "Tồn kho khả dụng đã thay đổi. Số lượng " + product.get("name") + " được điều chỉnh từ "
+                        + previous.stripTrailingZeros().toPlainString() + " xuống "
+                        + quantity.stripTrailingZeros().toPlainString() + ". Tổng tiền đã được cập nhật.";
+            }
             updateQuantity(item, product, quantity, isAutoPromoAllowed(order, items));
         }
-        recalculate(id);
+        finishCartEdit(order);
+        return new QuantityUpdate(quantity, notice, false);
     }
 
     private void recalculate(long order) {
@@ -255,9 +321,11 @@ public class SaleService {
         return result;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = BusinessException.class)
     public long pay(String username, long orderId, Forms.Payment form) {
         var order = ownedOrder(username, orderId);
+        // Even an idempotent replay must not be accepted as a payment on a closed shift.
+        requireOpen(db.shift(PosSupport.id(order, "shift_id")).orElseThrow());
         long actor = PosSupport.id(PosSupport.actor(db, username, "CASHIER"), "id");
         String method = method(form.method());
         BigDecimal received = PosSupport.money(form.received(), "Số tiền nhận");
@@ -285,11 +353,7 @@ public class SaleService {
         var now = PosSupport.now();
         String mode = currentDiscountMode(order, items);
         if ("COUPON".equals(mode)) {
-            if (refreshOrderCoupon(order, items, now)) {
-                order = ownedOrder(username, orderId);
-                throw new BusinessException("Mã coupon đã hết hiệu lực. Đơn hàng đã được tính lại tổng mới ("
-                        + order.get("total_amount") + " VNĐ). Vui lòng xác nhận trước khi thanh toán.");
-            }
+            validateStoredCoupon(order, items, now);
         } else if (!"DIRECT_ITEM".equals(mode) && !"DIRECT_ORDER".equals(mode)) {
             boolean priceChanged = refreshOrderPromotions(orderId, items, now);
             if (priceChanged) {
@@ -332,36 +396,70 @@ public class SaleService {
             throw new BusinessException("Đơn hàng chưa có sản phẩm.");
         }
         String code = PosSupport.text(couponCode, "Mã coupon", 30).toUpperCase(Locale.ROOT);
+
         var coupon = db.couponByCode(code)
                 .orElseThrow(() -> new BusinessException("Mã coupon không tồn tại."));
+        var plan = CouponDiscountCalculator.plan(coupon, items, PosSupport.now());
+
         var now = PosSupport.now();
-        if (!"ENABLED".equals(coupon.get("lifecycle_status"))
-                || now.before((java.sql.Timestamp) coupon.get("starts_at"))
-                || !now.before((java.sql.Timestamp) coupon.get("ends_at"))) {
-            throw new BusinessException("Mã coupon chưa đến hạn hoặc đã hết hiệu lực.");
-        }
+        var couponOpt = db.couponByCode(code);
+        Long couponId = null;
         BigDecimal subtotal = orderGrossSubtotal(items);
-        BigDecimal minOrder = (BigDecimal) coupon.get("min_order_amount");
-        if (minOrder != null && subtotal.compareTo(minOrder) < 0) {
-            throw new BusinessException("Đơn hàng chưa đạt giá trị tối thiểu để áp dụng coupon.");
+        BigDecimal discount;
+        if (couponOpt.isPresent()) {
+            var coupon = couponOpt.get();
+            if (!"ENABLED".equals(coupon.get("lifecycle_status"))
+                    || now.before((java.sql.Timestamp) coupon.get("starts_at"))
+                    || !now.before((java.sql.Timestamp) coupon.get("ends_at"))) {
+                throw new BusinessException("Mã coupon chưa đến hạn hoặc đã hết hiệu lực.");
+            }
+            BigDecimal minOrder = (BigDecimal) coupon.get("min_order_amount");
+            if (minOrder != null && subtotal.compareTo(minOrder) < 0) {
+                throw new BusinessException("Đơn hàng chưa đạt giá trị tối thiểu để áp dụng coupon.");
+            }
+            String type = String.valueOf(coupon.get("discount_type"));
+            BigDecimal value = (BigDecimal) coupon.get("discount_value");
+            discount = "PERCENT".equals(type)
+                    ? subtotal.multiply(value).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP).setScale(2)
+                    : value.setScale(0, RoundingMode.HALF_UP).setScale(2);
+            couponId = PosSupport.id(coupon, "id");
+        } else {
+            var promo = db.promotionByCode(code)
+                    .filter(p -> "ORDER".equals(p.get("apply_scope")))
+                    .orElseThrow(() -> new BusinessException("Mã coupon không tồn tại."));
+            if (!"ENABLED".equals(promo.get("lifecycle_status"))
+                    || now.before((java.sql.Timestamp) promo.get("starts_at"))
+                    || !now.before((java.sql.Timestamp) promo.get("ends_at"))) {
+                throw new BusinessException("Mã khuyến mãi chưa đến hạn hoặc đã hết hiệu lực.");
+            }
+            int minQty = promo.get("min_quantity") instanceof Number n ? n.intValue() : 0;
+            BigDecimal totalQty = items.stream()
+                    .map(i -> (BigDecimal) i.get("quantity"))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (totalQty.compareTo(BigDecimal.valueOf(minQty)) < 0) {
+                throw new BusinessException("Đơn hàng cần tối thiểu " + minQty + " sản phẩm để áp dụng mã khuyến mãi này.");
+            }
+            BigDecimal percent = (BigDecimal) promo.get("discount_percent");
+            discount = subtotal.multiply(percent).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP).setScale(2);
         }
-        String type = String.valueOf(coupon.get("discount_type"));
-        BigDecimal value = (BigDecimal) coupon.get("discount_value");
-        BigDecimal discount = "PERCENT".equals(type)
-                ? subtotal.multiply(value).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP).setScale(2)
-                : value.setScale(0, RoundingMode.HALF_UP).setScale(2);
         if (discount.signum() <= 0 || discount.compareTo(subtotal) > 0) {
             throw new BusinessException("Giá trị giảm của coupon không hợp lệ hoặc vượt quá tổng đơn.");
         }
+
 
         String currentMode = currentDiscountMode(order, items);
         if (!"NONE".equals(currentMode) && !confirmed) {
             throw new BusinessException("Đơn hàng đang áp dụng ưu đãi khác. Vui lòng xác nhận thay thế (không cộng dồn).");
         }
 
+        writeDiscountPlan(plan);
+        db.orderDiscount(orderId, "COUPON", PosSupport.id(coupon, "id"), code, null);
+
+
         clearDiscounts(orderId, items);
         allocateOrderDiscount(items, discount);
-        db.orderDiscount(orderId, "COUPON", PosSupport.id(coupon, "id"), code, null);
+        db.orderDiscount(orderId, "COUPON", couponId, code, null);
+
         recalculate(orderId);
     }
 
@@ -409,12 +507,17 @@ public class SaleService {
             throw new BusinessException("Giá trị giảm không hợp lệ hoặc làm số tiền phải trả bị âm.");
         }
 
+
         String currentMode = currentDiscountMode(order, items);
-        if (!"NONE".equals(currentMode) && !form.confirmed()) {
+        if (!"NONE".equals(currentMode) && !Boolean.TRUE.equals(form.confirmed())) {
             throw new BusinessException("Đơn hàng đang áp dụng ưu đãi khác. Vui lòng xác nhận thay thế (không cộng dồn).");
         }
 
         BigDecimal cashierLimit = orderSubtotal.multiply(CASHIER_DISCOUNT_LIMIT_RATE)
+
+        BigDecimal approvalBase = "ITEM".equals(scope) ? targetGross : orderSubtotal;
+        BigDecimal cashierLimit = approvalBase.multiply(CASHIER_DISCOUNT_LIMIT_RATE)
+
                 .setScale(0, RoundingMode.HALF_UP).setScale(2);
         Long approvedBy = null;
         if (totalDiscount.compareTo(cashierLimit) > 0) {
@@ -453,6 +556,9 @@ public class SaleService {
                 .filter(acc -> "ACTIVE".equals(acc.get("status")) && "MANAGER".equals(acc.get("role_code")))
                 .orElseThrow(() -> new BusinessException("Tài khoản phê duyệt không hợp lệ hoặc không có quyền Quản lý."));
         String hash = (String) manager.get("password_hash");
+        if (password.isBlank()) {
+            throw new BusinessException("Chưa nhận được mật khẩu Quản lý ca. Vui lòng nhập lại.");
+        }
         if (hash == null || !passwordEncoder.matches(password, hash)) {
             throw new BusinessException("Mật khẩu phê duyệt của Quản lý ca không chính xác.");
         }
@@ -505,53 +611,84 @@ public class SaleService {
     }
 
     private void allocateOrderDiscount(List<Map<String, Object>> items, BigDecimal totalDiscount) {
-        BigDecimal orderGross = orderGrossSubtotal(items);
-        BigDecimal allocatedSum = BigDecimal.ZERO;
-        for (int i = 0; i < items.size(); i++) {
-            var item = items.get(i);
-            BigDecimal gross = itemGross(item);
-            BigDecimal itemDiscount;
-            if (i < items.size() - 1) {
-                itemDiscount = totalDiscount.multiply(gross).divide(orderGross, 0, RoundingMode.HALF_UP).setScale(2);
-                if (itemDiscount.compareTo(gross) > 0) {
-                    itemDiscount = gross;
-                }
-                allocatedSum = allocatedSum.add(itemDiscount);
-            } else {
-                itemDiscount = totalDiscount.subtract(allocatedSum).setScale(2, RoundingMode.HALF_UP);
-                if (itemDiscount.signum() < 0) {
-                    itemDiscount = BigDecimal.ZERO;
-                }
-                if (itemDiscount.compareTo(gross) > 0) {
-                    itemDiscount = gross;
-                }
-            }
-            BigDecimal lineTotal = gross.subtract(itemDiscount);
+        writeDiscountPlan(CouponDiscountCalculator.orderPlan(items, totalDiscount));
+    }
+
+    private void writeDiscountPlan(List<CouponDiscountCalculator.Allocation> plan) {
+        for (var allocation : plan) {
+            var item = allocation.item();
             db.updateItemPromotion(PosSupport.id(item, "id"), (BigDecimal) item.get("quantity"),
-                    itemDiscount, lineTotal, null, null, null);
+                    allocation.discount(), allocation.total(), null, null, null);
         }
     }
 
-    private boolean refreshOrderCoupon(Map<String, Object> order, List<Map<String, Object>> items, java.sql.Timestamp now) {
+    private void validateStoredCoupon(Map<String, Object> order, List<Map<String, Object>> items,
+                                      java.sql.Timestamp now) {
         String code = (String) order.get("coupon_code_snapshot");
+
+        var coupon = db.couponByCode(code).orElseThrow(() -> new BusinessException(
+                "Coupon không còn khả dụng. Vui lòng gỡ ưu đãi trước khi thanh toán."));
+        for (var allocation : CouponDiscountCalculator.plan(coupon, items, now)) {
+            var item = allocation.item();
+            if (allocation.discount().compareTo((BigDecimal) item.get("discount_amount")) != 0
+                    || allocation.total().compareTo((BigDecimal) item.get("line_total")) != 0) {
+                throw new BusinessException("Coupon đã thay đổi. Vui lòng áp dụng lại mã và xác nhận số tiền trước khi thanh toán.");
+            }
+
         var couponOpt = code == null ? java.util.Optional.<Map<String, Object>>empty() : db.couponByCode(code);
         BigDecimal subtotal = orderGrossSubtotal(items);
         if (couponOpt.isEmpty()) {
-            clearDiscounts(PosSupport.id(order, "id"), items);
-            recalculate(PosSupport.id(order, "id"));
-            return true;
+            var promoOpt = code == null ? java.util.Optional.<Map<String, Object>>empty()
+                    : db.promotionByCode(code).filter(p -> "ORDER".equals(p.get("apply_scope")));
+            if (promoOpt.isEmpty()) {
+                clearDiscounts(PosSupport.id(order, "id"), items);
+                recalculate(PosSupport.id(order, "id"));
+                return true;
+            }
+            var promo = promoOpt.get();
+            int minQty = promo.get("min_quantity") instanceof Number n ? n.intValue() : 0;
+            BigDecimal totalQty = items.stream()
+                    .map(i -> (BigDecimal) i.get("quantity"))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (!"ENABLED".equals(promo.get("lifecycle_status"))
+                    || now.before((java.sql.Timestamp) promo.get("starts_at"))
+                    || !now.before((java.sql.Timestamp) promo.get("ends_at"))
+                    || totalQty.compareTo(BigDecimal.valueOf(minQty)) < 0) {
+                clearDiscounts(PosSupport.id(order, "id"), items);
+                recalculate(PosSupport.id(order, "id"));
+                return true;
+            }
+            return false;
+
         }
-        var coupon = couponOpt.get();
-        BigDecimal minOrder = (BigDecimal) coupon.get("min_order_amount");
-        if (!"ENABLED".equals(coupon.get("lifecycle_status"))
-                || now.before((java.sql.Timestamp) coupon.get("starts_at"))
-                || !now.before((java.sql.Timestamp) coupon.get("ends_at"))
-                || (minOrder != null && subtotal.compareTo(minOrder) < 0)) {
-            clearDiscounts(PosSupport.id(order, "id"), items);
-            recalculate(PosSupport.id(order, "id"));
-            return true;
+    }
+
+    private void finishCartEdit(Map<String, Object> order) {
+        String mode = String.valueOf(order.getOrDefault("discount_mode", "NONE"));
+        long id = PosSupport.id(order, "id");
+        if ("COUPON".equals(mode)) {
+            var items = db.items(id);
+            var coupon = db.couponByCode((String) order.get("coupon_code_snapshot"));
+            List<CouponDiscountCalculator.Allocation> plan = null;
+            try {
+                if (coupon.isPresent()) {
+                    plan = CouponDiscountCalculator.plan(coupon.get(), items, PosSupport.now());
+                }
+            } catch (BusinessException invalidCoupon) {
+                // Editing the cart can remove the eligible product or the minimum order value.
+            }
+            if (plan != null) {
+                writeDiscountPlan(plan);
+            } else {
+                clearDiscounts(id, items);
+                refreshOrderPromotions(id, items, PosSupport.now());
+            }
+        } else if ("DIRECT_ORDER".equals(mode) || "DIRECT_ITEM".equals(mode)) {
+            var items = db.items(id);
+            clearDiscounts(id, items);
+            refreshOrderPromotions(id, items, PosSupport.now());
         }
-        return false;
+        recalculate(id);
     }
 
     private boolean refreshOrderPromotions(long orderId, List<Map<String, Object>> items, Object now) {
@@ -589,8 +726,23 @@ public class SaleService {
         }
         if (changed) {
             recalculate(orderId);
+            return true;
         }
-        return changed;
+        var currentOrder = db.order(orderId, false).orElse(null);
+        if (currentOrder != null) {
+            BigDecimal sumDiscount = items.stream()
+                    .map(row -> (BigDecimal) row.get("discount_amount"))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal sumTotal = items.stream()
+                    .map(row -> (BigDecimal) row.get("line_total"))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (((BigDecimal) currentOrder.get("discount_amount")).compareTo(sumDiscount) != 0
+                    || ((BigDecimal) currentOrder.get("total_amount")).compareTo(sumTotal) != 0) {
+                recalculate(orderId);
+                return true;
+            }
+        }
+        return false;
     }
 
     private void checkTotals(Map<String, Object> order, List<Map<String, Object>> items) {
@@ -621,6 +773,7 @@ public class SaleService {
     @Transactional
     public void fail(String username, long orderId, String method, String requestKey) {
         var order = ownedOrder(username, orderId);
+        requireOpen(db.shift(PosSupport.id(order, "shift_id")).orElseThrow());
         String key = PosSupport.requestKey(requestKey);
         method(method);
         var replay = db.paymentByKey(key);
@@ -640,7 +793,8 @@ public class SaleService {
     public Map<String, Object> invoice(String username, long id) {
         var actor = PosSupport.actor(db, username, null);
         var invoice = db.invoice(id).orElseThrow(() -> new BusinessException("Hóa đơn không tồn tại."));
-        if (!"MANAGER".equals(actor.get("role_code")) && PosSupport.id(invoice, "issued_by") != PosSupport.id(actor, "id")) {
+        if (!"MANAGER".equals(actor.get("role_code")) && !"ADMIN".equals(actor.get("role_code"))
+                && PosSupport.id(invoice, "issued_by") != PosSupport.id(actor, "id")) {
             throw new AccessDeniedException("Không có quyền xem hóa đơn này.");
         }
         invoice.put("items", db.items(PosSupport.id(invoice, "order_id")));

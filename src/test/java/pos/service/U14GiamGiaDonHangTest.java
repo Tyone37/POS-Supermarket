@@ -149,6 +149,33 @@ class U14GiamGiaDonHangTest {
     }
 
     @Test
+    void boTrongCheckboxVaThongTinQuanLyVanGiamToanDonTrongHanMuc() {
+        var form = new Forms.DirectDiscount("ORDER", null, "PERCENT", "5", null, "", "");
+        service.applyDirectDiscount("cashier", 10L, form);
+        verify(db).orderDiscount(10L, "DIRECT_ORDER", null, null, null);
+        verify(db).updateItemPromotion(eq(101L), eq(BigDecimal.ONE), eq(new BigDecimal("1500.00")),
+                eq(new BigDecimal("28500.00")), eq(null), eq(null), eq(null));
+        verify(db).updateItemPromotion(eq(102L), eq(BigDecimal.ONE), eq(new BigDecimal("3500.00")),
+                eq(new BigDecimal("66500.00")), eq(null), eq(null), eq(null));
+    }
+
+    @Test
+    void khongGuiCheckboxKhongDuocTuDongThayTheUuDaiCu() {
+        item1.put("promotion_id", 500L);
+        item1.put("discount_amount", new BigDecimal("5000.00"));
+        var form = new Forms.DirectDiscount("ORDER", null, "PERCENT", "5", null, "", "");
+        assertThrows(BusinessException.class, () -> service.applyDirectDiscount("cashier", 10L, form));
+        verify(db, never()).orderDiscount(anyLong(), any(), any(), any(), any());
+    }
+
+    @Test
+    void boTrongMucGiamKhongCapNhatDon() {
+        var form = new Forms.DirectDiscount("ORDER", null, "PERCENT", "", null, "", "");
+        assertThrows(BusinessException.class, () -> service.applyDirectDiscount("cashier", 10L, form));
+        verify(db, never()).orderDiscount(anyLong(), any(), any(), any(), any());
+    }
+
+    @Test
     @DisplayName("AC3: Vượt hạn mức 10% của Thu ngân -> yêu cầu Quản lý ca phê duyệt")
     void ac3_vuotHanMucCanQuanLyPheDuyet() {
         // Giảm 20% > 10% -> chưa có QL duyệt sẽ bị chặn

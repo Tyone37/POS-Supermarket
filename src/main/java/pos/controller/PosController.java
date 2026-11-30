@@ -251,6 +251,8 @@ public class PosController {
             return "redirect:/sales/" + id;
         }
         try {
+            var form = new Forms.DirectDiscount(scope, itemId, type, value, confirmed,
+                    managerUsername, managerPassword);
             sales.applyDirectDiscount(actor.getName(), id, form);
             flash.addFlashAttribute("message", "Đã áp dụng giảm giá trực tiếp.");
         } catch (BusinessException ex) {

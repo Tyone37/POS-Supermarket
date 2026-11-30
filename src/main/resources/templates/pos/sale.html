@@ -669,7 +669,39 @@
         </main>
       </div>
     </div>
+
     <th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+
+    <label th:if="${order.discount_amount > 0}" class="small muted" style="display:flex;align-items:center;gap:6px;margin:0">
+      <input type="checkbox" name="confirmed" value="true"> Xác nhận thay thế ưu đãi hiện có
+    </label>
+  </form>
+  <details>
+    <summary class="small" style="cursor: pointer; color: var(--primary); font-weight: 600;">Giảm giá trực tiếp (dòng / toàn đơn)</summary>
+    <form th:action="@{/sales/{id}/discount/direct(id=${order.id})}" method="post" style="display: grid; gap: 6px; margin-top: 8px;">
+      <div style="display: flex; gap: 6px;">
+        <select name="scope" style="flex: 1;">
+          <option value="ORDER">Toàn đơn</option>
+          <option value="ITEM">Dòng hàng</option>
+        </select>
+        <select name="type" style="flex: 1;">
+          <option value="PERCENT">Phần trăm (%)</option>
+          <option value="AMOUNT">Số tiền (VNĐ)</option>
+        </select>
+      </div>
+      <select name="itemId">
+        <option value="">-- Chọn dòng hàng (nếu giảm theo dòng) --</option>
+        <option th:each="it : ${items}" th:value="${it.id}" th:text="${it.product_name_snapshot} + ' (' + ${#numbers.formatDecimal(it.unit_price,1,'POINT',0,'COMMA')} + 'đ)'"></option>
+      </select>
+      <input name="value" type="number" min="0.01" step="0.01" placeholder="Mức giảm (% hoặc VNĐ)" required>
+      <div class="small muted">Nếu vượt hạn mức Thu ngân (10%), nhập tài khoản Quản lý ca duyệt:</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+        <input name="managerUsername" autocomplete="off" placeholder="TK Quản lý" style="min-width: 0;">
+        <input name="managerPassword" type="password" autocomplete="off" placeholder="Mật khẩu QL" style="min-width: 0;">
+      </div>
+    </div>
+    <th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+
 
     <script th:src="@{/js/pos.js}" defer></script>
     <script th:src="@{/js/product-search.js}" defer></script>

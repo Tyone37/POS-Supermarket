@@ -699,13 +699,8 @@
         <input name="managerUsername" autocomplete="off" placeholder="TK Quản lý" style="min-width: 0;">
         <input name="managerPassword" type="password" autocomplete="off" placeholder="Mật khẩu QL" style="min-width: 0;">
       </div>
-      <button type="submit" class="btn primary">Áp dụng giảm giá</button>
-    </form>
-  </details>
-</div>
-<div class="cart-bottom" th:if="${editable}"><a class="btn" th:href="@{/sales/{id}/cancel(id=${order.id})}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>Hủy đơn</a><a class="btn primary" th:if="${!#lists.isEmpty(items)}" th:href="@{/sales/{id}/checkout(id=${order.id})}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h13v4M3 7h18v14H5a2 2 0 0 1-2-2V7Zm18 5h-5v5h5"/><circle cx="17" cy="14.5" r=".5"/></svg>Thanh toán<kbd>F4</kbd></a><button class="btn primary" type="button" th:if="${#lists.isEmpty(items)}" disabled>Thanh toán<kbd>F4</kbd></button></div>
-<a class="btn primary full" th:if="${order.status == 'PAID'}" th:href="@{/sales/{id}/checkout(id=${order.id})}">Xem hóa đơn</a><p th:if="${order.status == 'CANCELLED'}" class="notice warning" th:text="${order.cancellation_reason}"></p>
-</article></div></main></div></div><th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+    </div>
+    <th:block th:replace="~{layout/pos :: dialogs}"></th:block>
 
 
     <script th:src="@{/js/pos.js}" defer></script>

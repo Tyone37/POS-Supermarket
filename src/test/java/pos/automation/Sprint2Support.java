@@ -32,11 +32,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** UI actions use Selenium; SQL is restricted to disposable fixtures and result verification. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "spring.datasource.url=jdbc:h2:mem:sprint2_automation;MODE=MySQL;DB_CLOSE_DELAY=-1",
-        "spring.datasource.driver-class-name=org.h2.Driver",
-        "spring.datasource.username=sa", "spring.datasource.password=",
-        "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
-        "spring.jpa.hibernate.ddl-auto=create-drop", "spring.sql.init.mode=never"
+        "spring.datasource.url=jdbc:mysql://${POS_AUTOMATION_DB_HOST:127.0.0.1}:${POS_AUTOMATION_DB_PORT:3306}/pos_sprint2_automation?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true",
+        "spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver",
+        "spring.datasource.username=${POS_AUTOMATION_DB_USERNAME:root}",
+        "spring.datasource.password=${POS_AUTOMATION_DB_PASSWORD}",
+        "spring.jpa.hibernate.ddl-auto=validate", "spring.sql.init.mode=never"
 })
 @ActiveProfiles("automation-sprint2")
 abstract class Sprint2Support {
@@ -63,17 +63,25 @@ abstract class Sprint2Support {
     };
 
     @BeforeEach void prepare() throws Exception {
-        // Never reset a configured MySQL database, even if a profile/environment is changed.
-        try (var connection = db.getDataSource().getConnection()) {
-            assertTrue(connection.getMetaData().getURL().startsWith("jdbc:h2:mem:sprint2_automation"));
-        }
-        db.execute("SET REFERENTIAL_INTEGRITY FALSE");
-        try {
-            for (String table : db.queryForList(
-                    "select TABLE_NAME from INFORMATION_SCHEMA.TABLES where TABLE_SCHEMA='PUBLIC'", String.class)) {
-                db.execute("TRUNCATE TABLE \"" + table + "\" RESTART IDENTITY");
+        // Check the actual connection catalog before any destructive fixture reset.
+        try (var connection = db.getDataSource().getConnection(); var statement = connection.createStatement()) {
+            assertEquals("MySQL", connection.getMetaData().getDatabaseProductName());
+            assertEquals("pos_sprint2_automation", connection.getCatalog(), "Refusing to reset any other database");
+            var tables = new ArrayList<String>();
+            try (var result = statement.executeQuery("select TABLE_NAME from information_schema.tables "
+                    + "where TABLE_SCHEMA=DATABASE() and TABLE_TYPE='BASE TABLE'")) {
+                while (result.next()) tables.add(result.getString(1));
             }
-        } finally { db.execute("SET REFERENTIAL_INTEGRITY TRUE"); }
+            // FOREIGN_KEY_CHECKS is session-scoped: reset all tables using this SAME connection.
+            statement.execute("SET FOREIGN_KEY_CHECKS=0");
+            try {
+                for (String table : tables) statement.execute("TRUNCATE TABLE `" + table.replace("`", "``") + "`");
+            } finally { statement.execute("SET FOREIGN_KEY_CHECKS=1"); }
+            try (var result = statement.executeQuery("SELECT @@FOREIGN_KEY_CHECKS")) {
+                assertTrue(result.next());
+                assertEquals(1, result.getInt(1), "Foreign keys must be enabled before the scenario");
+            }
+        }
         db.update("insert into roles(id,code,name) values(1,'CASHIER','Thu ngân'),(2,'MANAGER','Quản lý')");
         var now = utc(Instant.now());
         for (int id = 1; id <= 2; id++) {

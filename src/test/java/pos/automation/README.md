@@ -91,3 +91,25 @@ Giữ assertion theo kỳ vọng nghiệp vụ; không sửa source ứng dụng
 cũ có thao tác ghi lên MySQL. Kết quả này không cập nhật Google Doc.
 Kiểm tra `mvn.cmd -B test`: 665 ca PASS, không mở Selenium. Chạy lại
 `Sprint2AutoPromotionTest` sau cập nhật helper: PASS; ảnh lỗi từ lượt cũ được xóa.
+
+## Chạy lại riêng phần Tú ngày 04/12/2026
+
+Đã merge `origin/develop` tại `591b9ec` vào nhánh `test/sprint2-automation`
+(merge commit `ee2880d`). Chỉ chạy 17 file `Sprint2*Test.java`: **15 PASS, 2 FAIL,
+0 ERROR, 0 SKIPPED**; không cộng các test của thành viên khác.
+
+- TU-34-22, TU-34-23 và TU-38-18 đã PASS.
+- TU-38-27 và TU-38-28 còn FAIL: giỏ vẫn giảm 15.000đ, phải trả 135.000đ sau khi
+  coupon hết hạn/bị tắt; kỳ vọng bỏ giảm và cập nhật 150.000đ. Chưa sinh payment/hóa đơn.
+
+Fixture khuyến mãi bổ sung `apply_scope=PRODUCT`, `min_quantity=0` theo entity mới.
+Helper chờ document hiện tại để tránh lỗi Chrome làm mất ID phần tử khi chuyển trang.
+Không thay đổi assertion nghiệp vụ hoặc source ứng dụng.
+
+Lệnh đã chạy nạp lại resources sau compile để bảo đảm HTML có trong thư mục build:
+
+```powershell
+mvn.cmd -B -Pautomation "-Dtest=Sprint2*Test" "-Dautomation.headless=true" "-Dautomation.delay.ms=0" test-compile resources:resources surefire:test
+```
+
+Kết quả dùng H2; không đồng nghĩa đã chạy lại 135 ca thủ công trên MySQL.

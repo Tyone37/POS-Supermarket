@@ -123,8 +123,10 @@ abstract class Sprint2Support {
                 "document.documentElement.setAttribute('data-automation-document',arguments[0]);", token);
         element(form + " button[type='submit']").click();
         waitFor().until(d -> {
-            try { return !token.equals(d.findElement(By.tagName("html")).getDomAttribute("data-automation-document")); }
-            catch (org.openqa.selenium.StaleElementReferenceException ex) { return false; }
+            // Read from the current document directly: Chrome can invalidate an element ID during navigation.
+            return Boolean.TRUE.equals(((org.openqa.selenium.JavascriptExecutor) d).executeScript(
+                    "return document.readyState === 'complete' && document.documentElement "
+                    + "&& document.documentElement.getAttribute('data-automation-document') !== arguments[0];", token));
         });
         pause();
     }
@@ -170,8 +172,8 @@ abstract class Sprint2Support {
                 utc(Instant.now().minusSeconds(3600)), utc(Instant.now().plusSeconds(86400)));
     }
     void promotionFixture() {
-        db.update("insert into promotions(id,code,name,discount_percent,starts_at,ends_at,lifecycle_status) "
-                + "values(1,'AUTO10','Automation Promotion',10,?,?,'ENABLED')",
+        db.update("insert into promotions(id,code,name,discount_percent,starts_at,ends_at,lifecycle_status,apply_scope,min_quantity) "
+                + "values(1,'AUTO10','Automation Promotion',10,?,?,'ENABLED','PRODUCT',0)",
                 utc(Instant.now().minusSeconds(3600)), utc(Instant.now().plusSeconds(86400)));
         db.update("insert into promotion_products(promotion_id,product_id) values(1,1)");
     }

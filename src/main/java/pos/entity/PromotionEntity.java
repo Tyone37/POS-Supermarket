@@ -38,6 +38,12 @@ public class PromotionEntity {
     @Column(name = "canceled_at")
     private Timestamp canceledAt;
 
+    @Column(name = "apply_scope", nullable = false, length = 16)
+    private String applyScope = "PRODUCT";
+
+    @Column(name = "min_quantity", nullable = false)
+    private Integer minQuantity = 0;
+
     public Long getId() {
         return id;
     }
@@ -100,5 +106,21 @@ public class PromotionEntity {
 
     public void setCanceledAt(Timestamp canceledAt) {
         this.canceledAt = canceledAt;
+    }
+
+    public String getApplyScope() {
+        return applyScope;
+    }
+
+    public void setApplyScope(String applyScope) {
+        this.applyScope = applyScope;
+    }
+
+    public Integer getMinQuantity() {
+        return minQuantity;
+    }
+
+    public void setMinQuantity(Integer minQuantity) {
+        this.minQuantity = minQuantity;
     }
 }

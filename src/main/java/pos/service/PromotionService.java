@@ -26,14 +26,14 @@ public class PromotionService {
         this.db = db;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<Map<String, Object>> list(String actor) {
         PosSupport.actor(db, actor, "MANAGER", false);
         Timestamp now = PosSupport.now();
         return db.promotions().stream().map(row -> enrich(row, now, false)).toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Map<String, Object> get(String actor, long id) {
         PosSupport.actor(db, actor, "MANAGER", false);
         var promo = db.promotion(id, false)
@@ -52,6 +52,10 @@ public class PromotionService {
             throw new BusinessException("Mã khuyến mãi đã tồn tại.");
         }
         ValidatedPromotion valid = validateAndParse(form, now, null, false);
+        if ("ORDER".equals(valid.applyScope())) {
+            return db.createPromotion(code, valid.name(), valid.discountPercent(),
+                    valid.startsAt(), valid.endsAt(), valid.productIds(), valid.applyScope(), valid.minQuantity());
+        }
         return db.createPromotion(code, valid.name(), valid.discountPercent(),
                 valid.startsAt(), valid.endsAt(), valid.productIds());
     }
@@ -70,8 +74,13 @@ public class PromotionService {
             throw new BusinessException("Chương trình đã kết thúc hoặc đã hủy, chỉ được xem và không thể chỉnh sửa.");
         }
         ValidatedPromotion valid = validateAndParse(form, now, id, true);
-        db.updatePromotion(id, valid.name(), valid.discountPercent(),
-                valid.startsAt(), valid.endsAt(), valid.productIds());
+        if ("ORDER".equals(valid.applyScope())) {
+            db.updatePromotion(id, valid.name(), valid.discountPercent(),
+                    valid.startsAt(), valid.endsAt(), valid.productIds(), valid.applyScope(), valid.minQuantity());
+        } else {
+            db.updatePromotion(id, valid.name(), valid.discountPercent(),
+                    valid.startsAt(), valid.endsAt(), valid.productIds());
+        }
     }
 
     @Transactional
@@ -130,23 +139,31 @@ public class PromotionService {
             throw new BusinessException("Thời gian bắt đầu phải từ hiện tại trở đi.");
         }
 
+        String applyScope = "ORDER".equalsIgnoreCase(form.applyScope()) ? "ORDER" : "PRODUCT";
+        int minQuantity = "ORDER".equals(applyScope)
+                ? (form.minQuantity() != null && form.minQuantity() > 0 ? form.minQuantity() : 3)
+                : 0;
+
         List<Long> rawIds = form.productIds();
         List<Long> productIds = rawIds == null ? List.of()
                 : rawIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
-        if (productIds.isEmpty()) {
-            throw new BusinessException("Vui lòng chọn ít nhất một sản phẩm áp dụng.");
-        }
-
-        for (Long productId : productIds) {
-            db.product(productId, false)
-                    .orElseThrow(() -> new BusinessException("Sản phẩm áp dụng không tồn tại."));
-            var conflicts = db.overlappingPromotions(productId, startsAt, endsAt, excludePromotionId);
-            if (!conflicts.isEmpty()) {
-                throw new BusinessException("Sản phẩm bị trùng thời gian với chương trình khuyến mãi khác ("
-                        + conflicts.getFirst().get("code") + ").");
+        if ("PRODUCT".equals(applyScope)) {
+            if (productIds.isEmpty()) {
+                throw new BusinessException("Vui lòng chọn ít nhất một sản phẩm áp dụng.");
             }
+            for (Long productId : productIds) {
+                db.product(productId, false)
+                        .orElseThrow(() -> new BusinessException("Sản phẩm áp dụng không tồn tại."));
+                var conflicts = db.overlappingPromotions(productId, startsAt, endsAt, excludePromotionId);
+                if (!conflicts.isEmpty()) {
+                    throw new BusinessException("Sản phẩm bị trùng thời gian với chương trình khuyến mãi khác ("
+                            + conflicts.getFirst().get("code") + ").");
+                }
+            }
+        } else {
+            productIds = List.of();
         }
-        return new ValidatedPromotion(name, discountPercent, startsAt, endsAt, productIds);
+        return new ValidatedPromotion(name, discountPercent, startsAt, endsAt, productIds, applyScope, minQuantity);
     }
 
     private BigDecimal parseDiscountPercent(String input) {
@@ -176,5 +193,5 @@ public class PromotionService {
     }
 
     private record ValidatedPromotion(String name, BigDecimal discountPercent, Timestamp startsAt, Timestamp endsAt,
-                                      List<Long> productIds) { }
+                                      List<Long> productIds, String applyScope, int minQuantity) { }
 }

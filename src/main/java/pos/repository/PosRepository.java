@@ -346,10 +346,12 @@ public class PosRepository {
         i.setPromotionId(promotionId);
         i.setPromotionCodeSnapshot(promoCode);
         i.setPromotionNameSnapshot(promoName);
+        em.flush();
     }
     public Optional<Map<String, Object>> activePromotionForProduct(long productId, Object now) {
         return query("select p from PromotionEntity p, PromotionProductEntity pp "
                 + "where p.id = pp.promotionId and pp.productId = :productId "
+                + "and p.applyScope = 'PRODUCT' "
                 + "and p.lifecycleStatus = 'ENABLED' and p.startsAt <= :now and p.endsAt > :now "
                 + "order by p.discountPercent desc, p.id desc",
                 PromotionEntity.class, "productId", productId, "now", now)
@@ -380,8 +382,17 @@ public class PosRepository {
                 "productId", productId, "startsAt", startsAt, "endsAt", endsAt, "excludeId", excludePromotionId)
                 .getResultList().stream().map(this::map).toList();
     }
+    public Optional<Map<String, Object>> promotionByCode(String code) {
+        return query("select p from PromotionEntity p where upper(p.code)=:code",
+                PromotionEntity.class, "code", code == null ? "" : code.strip().toUpperCase())
+                .setMaxResults(1).getResultList().stream().findFirst().map(this::map);
+    }
     public long createPromotion(String code, String name, BigDecimal discountPercent, Timestamp startsAt,
                                 Timestamp endsAt, List<Long> productIds) {
+        return createPromotion(code, name, discountPercent, startsAt, endsAt, productIds, "PRODUCT", 0);
+    }
+    public long createPromotion(String code, String name, BigDecimal discountPercent, Timestamp startsAt,
+                                Timestamp endsAt, List<Long> productIds, String applyScope, int minQuantity) {
         var p = new PromotionEntity();
         p.setCode(code);
         p.setName(name);
@@ -389,25 +400,37 @@ public class PosRepository {
         p.setStartsAt(startsAt);
         p.setEndsAt(endsAt);
         p.setLifecycleStatus("ENABLED");
+        p.setApplyScope(applyScope);
+        p.setMinQuantity(minQuantity);
         em.persist(p);
         em.flush();
-        for (Long productId : productIds) {
-            em.persist(new PromotionProductEntity(p.getId(), productId));
+        if (productIds != null) {
+            for (Long productId : productIds) {
+                em.persist(new PromotionProductEntity(p.getId(), productId));
+            }
         }
         return p.getId();
     }
     public void updatePromotion(long id, String name, BigDecimal discountPercent, Timestamp startsAt,
                                 Timestamp endsAt, List<Long> productIds) {
+        updatePromotion(id, name, discountPercent, startsAt, endsAt, productIds, "PRODUCT", 0);
+    }
+    public void updatePromotion(long id, String name, BigDecimal discountPercent, Timestamp startsAt,
+                                Timestamp endsAt, List<Long> productIds, String applyScope, int minQuantity) {
         var p = em.find(PromotionEntity.class, id);
         p.setName(name);
         p.setDiscountPercent(discountPercent);
         p.setStartsAt(startsAt);
         p.setEndsAt(endsAt);
+        p.setApplyScope(applyScope);
+        p.setMinQuantity(minQuantity);
         em.createQuery("delete from PromotionProductEntity pp where pp.promotionId=:id")
                 .setParameter("id", id).executeUpdate();
         em.flush();
-        for (Long productId : productIds) {
-            em.persist(new PromotionProductEntity(id, productId));
+        if (productIds != null) {
+            for (Long productId : productIds) {
+                em.persist(new PromotionProductEntity(id, productId));
+            }
         }
     }
     public void cancelPromotion(long id, Object now) {
@@ -465,6 +488,7 @@ public class PosRepository {
     public void totals(long order, Object subtotal, Object discount, Object total) {
         var o = em.find(OrderEntity.class, order);
         o.setSubtotalAmount((BigDecimal) subtotal); o.setDiscountAmount((BigDecimal) discount); o.setTotalAmount((BigDecimal) total);
+        em.flush();
     }
     public void cancel(long order, String reason, Object now) {
         var o = em.find(OrderEntity.class, order);
@@ -532,6 +556,7 @@ public class PosRepository {
     private Map<String, Object> map(AccountEntity value) {
         return row("id", value.getId(),
                 "username", value.getUsername(),
+                "password_hash", value.getPasswordHash(),
                 "full_name", value.getFullName(),
                 "role_id", value.getRoleId(),
                 "status", value.getStatus(),
@@ -682,7 +707,9 @@ public class PosRepository {
                 "starts_at", value.getStartsAt(),
                 "ends_at", value.getEndsAt(),
                 "lifecycle_status", value.getLifecycleStatus(),
-                "canceled_at", value.getCanceledAt());
+                "canceled_at", value.getCanceledAt(),
+                "apply_scope", value.getApplyScope(),
+                "min_quantity", value.getMinQuantity());
     }
 
     private Map<String, Object> map(InvoiceEntity value) {

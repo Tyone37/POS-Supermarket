@@ -110,11 +110,24 @@
               <label for="endsAt">Thời gian kết thúc *</label>
               <input id="endsAt" name="endsAt" type="datetime-local" th:value="${form?.endsAt}" required>
             </div>
+            <div class="field">
+              <label for="applyScope">Phạm vi áp dụng *</label>
+              <select id="applyScope" name="applyScope">
+                <option value="PRODUCT" th:selected="${form == null or form.applyScope != 'ORDER'}">Theo sản phẩm (tự động áp dụng)</option>
+                <option value="ORDER" th:selected="${form?.applyScope == 'ORDER'}">Toàn đơn hàng (nhập mã, SL tối thiểu)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="minQuantity">SL tối thiểu (nếu toàn đơn)</label>
+              <input id="minQuantity" name="minQuantity" type="number" min="1" step="1"
+                     th:value="${form?.minQuantity != null ? form.minQuantity : 3}">
+            </div>
             <div class="field span2">
-              <label>Sản phẩm áp dụng *</label>
+              <label>Sản phẩm áp dụng (nếu chọn theo sản phẩm)</label>
               <div style="max-height: 200px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 6px;">
                 <label th:each="product : ${products}" style="display: flex; align-items: center; gap: 8px; font-weight: 400; margin: 0;">
                   <input type="checkbox" name="productIds" th:value="${product.id}"
+                         style="width: auto; flex: 0 0 auto;"
                          th:checked="${form?.productIds != null and form.productIds.contains(product.id)}">
                   <span th:text="${product.code} + ' — ' + ${product.name}"></span>
                 </label>

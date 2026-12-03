@@ -75,11 +75,27 @@
                    th:disabled="${!editable}" required>
           </div>
 
+          <div class="field">
+            <label for="detailApplyScope">Phạm vi áp dụng *</label>
+            <select id="detailApplyScope" name="applyScope" th:disabled="${!editable}">
+              <option value="PRODUCT" th:selected="${(form != null ? form.applyScope : promo.apply_scope) != 'ORDER'}">Theo sản phẩm (tự động áp dụng)</option>
+              <option value="ORDER" th:selected="${(form != null ? form.applyScope : promo.apply_scope) == 'ORDER'}">Toàn đơn hàng (nhập mã, SL tối thiểu)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="detailMinQuantity">SL tối thiểu (nếu toàn đơn)</label>
+            <input id="detailMinQuantity" name="minQuantity" type="number" min="1" step="1"
+                   th:value="${form != null ? (form.minQuantity != null ? form.minQuantity : 3) : (promo.min_quantity != null and promo.min_quantity > 0 ? promo.min_quantity : 3)}"
+                   th:disabled="${!editable}">
+          </div>
+
           <div class="field span2">
             <label>Sản phẩm áp dụng</label>
             <div style="max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 6px;">
               <label th:each="product : ${products}" style="display: flex; align-items: center; gap: 8px; font-weight: 400; margin: 0;">
                 <input type="checkbox" name="productIds" th:value="${product.id}"
+                       style="width: auto; flex: 0 0 auto;"
                        th:checked="${form != null ? (form.productIds != null and form.productIds.contains(product.id)) : (promo.product_ids != null and promo.product_ids.contains(product.id))}"
                        th:disabled="${!editable}">
                 <span th:text="${product.code} + ' — ' + ${product.name}"></span>

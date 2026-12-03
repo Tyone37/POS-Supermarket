@@ -211,8 +211,19 @@ public class PosController {
 
     @PostMapping("/sales/{id}/quantity")
     public String quantity(Principal actor, @PathVariable long id, @RequestParam long itemId,
-                           @RequestParam String quantity, @RequestParam(defaultValue = "false") boolean confirmed) {
-        sales.quantity(actor.getName(), id, itemId, quantity, confirmed);
+                           @RequestParam String quantity, @RequestParam(defaultValue = "false") boolean confirmed,
+                           RedirectAttributes flash) {
+        try {
+            var update = sales.quantity(actor.getName(), id, itemId, quantity, confirmed);
+            if (update.confirmationRequired()) {
+                return "redirect:/sales/" + id + "/remove/" + itemId + "?stockChanged=true";
+            }
+            if (update.message() != null) {
+                flash.addFlashAttribute("message", update.message());
+            }
+        } catch (BusinessException exception) {
+            flash.addFlashAttribute("error", exception.getMessage());
+        }
         return "redirect:/sales/" + id;
     }
 
@@ -260,12 +271,17 @@ public class PosController {
     }
 
     @GetMapping("/sales/{id}/remove/{itemId}")
-    public String removeConfirm(Principal actor, @PathVariable long id, @PathVariable long itemId, Model model) {
+    public String removeConfirm(Principal actor, @PathVariable long id, @PathVariable long itemId,
+                                @RequestParam(defaultValue = "false") boolean stockChanged, Model model) {
         var order = sales.view(actor.getName(), id);
         if (!Boolean.TRUE.equals(order.get("shift_open"))) { return "redirect:/shifts"; }
         if (!"DRAFT".equals(order.get("status"))) { return "redirect:/sales/" + id; }
         var item = sales.items(actor.getName(), id).stream().filter(row -> ((Number) row.get("id")).longValue() == itemId)
                 .findFirst().orElseThrow(() -> new BusinessException("Dòng sản phẩm không thuộc đơn hàng."));
+        if (stockChanged) {
+            model.addAttribute("error", "Sản phẩm đã hết hàng hoặc tồn khả dụng không đủ một đơn vị bán. "
+                    + "Chỉ xóa dòng sau khi bạn xác nhận; chọn Hủy bỏ để giữ nguyên giỏ.");
+        }
         return confirm(model, "Xóa " + item.get("product_name_snapshot") + " khỏi đơn?",
                 "/sales/" + id + "/remove", "/sales/" + id, itemId);
     }
@@ -300,10 +316,17 @@ public class PosController {
     }
 
     @GetMapping("/sales/{id}/checkout")
-    public String checkout(Principal actor, @PathVariable long id, Model model) {
+    public String checkout(Principal actor, @PathVariable long id, Model model, RedirectAttributes flash) {
         var order = sales.view(actor.getName(), id);
         if ("DRAFT".equals(order.get("status")) && !Boolean.TRUE.equals(order.get("shift_open"))) {
             return "redirect:/shifts";
+        }
+        if ("DRAFT".equals(order.get("status"))) {
+            var issues = sales.checkoutIssues(actor.getName(), id);
+            if (!issues.isEmpty()) {
+                flash.addFlashAttribute("checkoutIssues", issues);
+                return "redirect:/sales/" + id;
+            }
         }
         model.addAttribute("order", order);
         model.addAttribute("items", sales.items(actor.getName(), id));
@@ -320,7 +343,7 @@ public class PosController {
 
     @PostMapping("/sales/{id}/pay")
     public String pay(Principal actor, @PathVariable long id, @ModelAttribute Forms.Payment form, Model model,
-                      jakarta.servlet.http.HttpServletResponse response) {
+                      jakarta.servlet.http.HttpServletResponse response, RedirectAttributes flash) {
         try {
             return "redirect:/invoices/" + sales.pay(actor.getName(), id, form);
         } catch (BusinessException | DataIntegrityViolationException ex) {
@@ -331,7 +354,7 @@ public class PosController {
             if (!Boolean.TRUE.equals(sales.view(actor.getName(), id).get("shift_open"))) {
                 return "pos/error";
             }
-            return checkout(actor, id, model);
+            return checkout(actor, id, model, flash);
         }
     }
 

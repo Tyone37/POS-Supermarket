@@ -21,7 +21,7 @@ public class PromotionProductEntity {
     private Long productId;
 
     public PromotionProductEntity() {}
-
+    
     public PromotionProductEntity(Long promotionId, Long productId) {
         this.promotionId = promotionId;
         this.productId = productId;

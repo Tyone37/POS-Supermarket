@@ -128,26 +128,26 @@ class StockQuantityAdjustmentTest {
         sales.quantity("cashier", 10, 30, "9", false);
         money("2500", line.get("discount_amount")); money("22500", order.get("total_amount"));
     }
-    @Test void couponIsRecomputedAfterClampingStock() {
-        order.put("discount_mode", "COUPON"); order.put("coupon_code_snapshot", "SAVE10");
-        when(db.couponByCode("SAVE10")).thenReturn(Optional.of(Map.of(
-                "scope", "ORDER", "discount_type", "PERCENT", "discount_value", BigDecimal.TEN,
-                "min_order_amount", BigDecimal.ZERO, "lifecycle_status", "ENABLED",
+    @Test void orderPromotionCodeIsRecomputedAfterClampingStock() {
+        order.put("discount_mode", "PROMOTION_CODE"); order.put("promotion_code_snapshot", "SAVE10");
+        when(db.promotionByCode("SAVE10")).thenReturn(Optional.of(Map.of(
+                "apply_scope", "ORDER", "discount_percent", BigDecimal.TEN, "min_quantity", 0,
+                "lifecycle_status", "ENABLED",
                 "starts_at", java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)),
                 "ends_at", java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(3600)))));
         sales.quantity("cashier", 10, 30, "9", false);
         money("5", line.get("quantity")); money("2500", line.get("discount_amount"));
         money("22500", order.get("total_amount"));
     }
-    @Test void couponBelowMinimumIsClearedAfterClampingStock() {
-        order.put("discount_mode", "COUPON"); order.put("coupon_code_snapshot", "SAVE10");
-        when(db.couponByCode("SAVE10")).thenReturn(Optional.of(Map.of(
-                "scope", "ORDER", "discount_type", "PERCENT", "discount_value", BigDecimal.TEN,
-                "min_order_amount", new BigDecimal("40000"), "lifecycle_status", "ENABLED",
+    @Test void orderPromotionBelowMinimumQuantityIsClearedAfterClampingStock() {
+        order.put("discount_mode", "PROMOTION_CODE"); order.put("promotion_code_snapshot", "SAVE10");
+        when(db.promotionByCode("SAVE10")).thenReturn(Optional.of(Map.of(
+                "apply_scope", "ORDER", "discount_percent", BigDecimal.TEN, "min_quantity", 6,
+                "lifecycle_status", "ENABLED",
                 "starts_at", java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)),
                 "ends_at", java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(3600)))));
         sales.quantity("cashier", 10, 30, "9", false);
-        verify(db).orderDiscount(10, "NONE", null, null, null);
+        verify(db).orderDiscount(10, "NONE", null, null);
         money("25000", order.get("total_amount"));
     }
     @Test void closedShiftCannotBeModifiedEvenWhenStockChanged() {

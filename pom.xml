@@ -63,6 +63,13 @@
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludes><exclude>**/automation/**</exclude></excludes>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-antrun-plugin</artifactId>
                 <version>3.1.0</version>
                 <executions>
@@ -99,6 +106,12 @@
                                 <include>**/automation/*.java</include>
                                 <include>**/automation/sprint2_autotest_toan/*.java</include>
                             </includes>
+                            <excludes combine.self="override">
+                                <exclude>**/Sprint2Support.java</exclude>
+                            </excludes>
+                            <properties>
+                                <configurationParameters>junit.jupiter.execution.parallel.enabled=false</configurationParameters>
+                            </properties>
                         </configuration>
                     </plugin>
                 </plugins>

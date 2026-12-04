@@ -191,6 +191,9 @@ public class PosController {
         if ("DRAFT".equals(order.get("status")) && !Boolean.TRUE.equals(order.get("shift_open"))) {
             return "redirect:/shifts";
         }
+        if (Boolean.TRUE.equals(order.get("promotion_removed"))) {
+            model.addAttribute("message", "Mã khuyến mãi đã hết hạn hoặc không còn hiệu lực. Đã gỡ mã và tính lại số tiền cần trả.");
+        }
         model.addAttribute("order", order);
         model.addAttribute("items", sales.items(actor.getName(), id));
         var products = catalog.search(q, category, true, Math.max(0, page));
@@ -227,14 +230,14 @@ public class PosController {
         return "redirect:/sales/" + id;
     }
 
-    @PostMapping("/sales/{id}/discount/coupon")
-    public String applyCoupon(Principal actor, @PathVariable long id,
-                              @RequestParam(defaultValue = "") String couponCode,
+    @PostMapping("/sales/{id}/discount/promotion-code")
+    public String applyPromotionCode(Principal actor, @PathVariable long id,
+                              @RequestParam(defaultValue = "") String promotionCode,
                               @RequestParam(defaultValue = "false") boolean confirmed,
                               RedirectAttributes flash) {
         try {
-            sales.applyCoupon(actor.getName(), id, couponCode, confirmed);
-            flash.addFlashAttribute("message", "Đã áp dụng mã coupon cho đơn hàng.");
+            sales.applyPromotionCode(actor.getName(), id, promotionCode, confirmed);
+            flash.addFlashAttribute("message", "Đã áp dụng mã khuyến mãi cho đơn hàng.");
         } catch (BusinessException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
         }
@@ -321,10 +324,20 @@ public class PosController {
         if ("DRAFT".equals(order.get("status")) && !Boolean.TRUE.equals(order.get("shift_open"))) {
             return "redirect:/shifts";
         }
+        if (Boolean.TRUE.equals(order.get("promotion_removed"))) {
+            flash.addFlashAttribute("message", "Mã khuyến mãi đã hết hạn. Đã gỡ và tính lại số tiền; vui lòng kiểm tra đơn trước khi thanh toán.");
+            return "redirect:/sales/" + id;
+        }
         if ("DRAFT".equals(order.get("status"))) {
             var issues = sales.checkoutIssues(actor.getName(), id);
             if (!issues.isEmpty()) {
                 flash.addFlashAttribute("checkoutIssues", issues);
+                return "redirect:/sales/" + id;
+            }
+            // Re-read after checkout validation in case the promotion expired between the two checks.
+            order = sales.view(actor.getName(), id);
+            if (Boolean.TRUE.equals(order.get("promotion_removed"))) {
+                flash.addFlashAttribute("message", "Mã khuyến mãi đã hết hạn. Đã gỡ và tính lại số tiền; vui lòng kiểm tra đơn trước khi thanh toán.");
                 return "redirect:/sales/" + id;
             }
         }

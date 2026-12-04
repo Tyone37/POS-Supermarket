@@ -58,29 +58,3 @@ Phạm vi hiện tại có: tạo sản phẩm/ảnh HTTPS, xem/mở ca, tạo D
 Chuyển khoản cần cấu hình tài khoản nhận và xác nhận thực tế theo hợp đồng hiện hành; không giả xác nhận nhận tiền.
 Dòng có promotion/discount sẵn không đổi lượng khi chưa có engine tính lại; vẫn có thể xóa.
 Chưa có chức năng đóng ca, engine khuyến mãi hoặc hóa đơn điện tử.
-
-## Kiểm chứng và bàn giao
-
-Test dùng JUnit 5, Mockito và Spring Security Test. Tách theo **14 user story Sprint 1**,
-đặt tên `Scrum24DangNhapTest`, `Scrum25DangXuatTest`... Bảng đầy đủ: [src/test/README.md](src/test/README.md).
-Các unit test nghiệp vụ nằm trong `src/test/java/pos/service`.
-Test đăng nhập, đăng xuất và phân quyền nằm trong `src/test/java/pos/controller`, sử dụng
-cấu hình MockMvc dùng chung trong `SecurityTestSupport` và SecurityConfig/Thymeleaf thật.
-Chỉ mock dữ liệu repository, không cần MySQL và không sửa dữ liệu ứng dụng.
-Tổng 95 ca, bao gồm 90 ca giữ nguyên và 5 ca bổ sung cho hai story tạo/xem hóa đơn.
-
-Ứng dụng cấu hình hết phiên sau 30 phút không hoạt động. Test phiên cũ chỉ mô phỏng cookie
-không có session hợp lệ; không đo thời gian hết hạn thực tế của Tomcat.
-Hiện có thông báo sai đăng nhập, tài khoản khóa, đăng xuất; chưa có thông báo riêng “Phiên đã hết hạn”.
-
-```powershell
-mvn.cmd -B test
-# Chạy test và đóng gói, giống CI:
-mvn.cmd -B verify
-# Chỉ chạy một nhóm:
-mvn.cmd -B "-Dtest=Scrum42ThanhToanTest" test
-```
-
-Kết quả chi tiết nằm trong `target/surefire-reports`. CI chạy `mvn -B verify`, không bỏ qua test.
-Unit test với mock không chứng minh transaction rollback, khóa/unique constraint hoặc tính đúng khi nhiều quầy gửi đồng thời.
-Những phần đó cần integration test trên MySQL riêng và kiểm thử giao diện/nghiệm thu AC.

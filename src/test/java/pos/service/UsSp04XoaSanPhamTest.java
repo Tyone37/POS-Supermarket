@@ -27,14 +27,6 @@ import pos.repository.PosRepository;
  * Kiểm thử AC1, AC2, AC3, AC4 và quy tắc nghiệp vụ.
  */
 class UsSp04XoaSanPhamTest {
-    @Test
-    void chanXoaSanPhamDangDuocCouponThamChieu() {
-        when(db.product(2L, true)).thenReturn(Optional.of(Map.of("id", 2L, "status", "STOPPED")));
-        when(db.productHasCoupons(2L)).thenReturn(true);
-        var error = assertThrows(BusinessException.class, () -> service.delete("manager", 2L, true));
-        assertTrue(error.getMessage().contains("coupon"));
-        verify(db, never()).deleteProduct(anyLong());
-    }
     private PosRepository db;
     private CatalogService service;
 

@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import pos.entity.AccountEntity;
 
 /** Read-only presentation data. No changes to sale, payment or shift transactions. */
-@ControllerAdvice(assignableTypes = {PosController.class, PromotionController.class, CouponController.class,
+@ControllerAdvice(assignableTypes = {PosController.class, PromotionController.class,
         UiNavigationController.class, ShiftClosingController.class, ShiftHistoryController.class,
         InvoiceSearchController.class, ProductEditController.class})
 public class UiViewAdvice {

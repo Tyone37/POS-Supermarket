@@ -474,7 +474,7 @@
                   <span class="muted"
                     >Hình thức ưu đãi:
                     <strong
-                      th:text="${order.discount_mode == 'COUPON' ? 'Coupon (' + order.coupon_code_snapshot + ')' : (order.discount_mode == 'DIRECT_ORDER' ? 'Giảm toàn đơn' : (order.discount_mode == 'DIRECT_ITEM' ? 'Giảm dòng hàng' : 'KM tự động / Không'))}"
+                      th:text="${order.discount_mode == 'PROMOTION_CODE' or order.discount_mode == 'COUPON' ? 'Mã khuyến mãi (' + order.promotion_code_snapshot + ')' : (order.discount_mode == 'DIRECT_ORDER' ? 'Giảm toàn đơn' : (order.discount_mode == 'DIRECT_ITEM' ? 'Giảm dòng hàng' : 'KM tự động / Không'))}"
                     ></strong>
                   </span>
                   <form
@@ -493,15 +493,15 @@
                   </form>
                 </div>
                 <form
-                  th:action="@{/sales/{id}/discount/coupon(id=${order.id})}"
+                      th:action="@{/sales/{id}/discount/promotion-code(id=${order.id})}"
                   method="post"
                   style="display: grid; gap: 6px"
                 >
                   <div style="display: flex; gap: 6px">
                     <input
-                      name="couponCode"
-                      aria-label="Mã coupon toàn đơn hoặc sản phẩm"
-                      placeholder="Mã coupon toàn đơn / sản phẩm"
+                      name="promotionCode"
+                      aria-label="Mã khuyến mãi toàn đơn"
+                      placeholder="Nhập mã khuyến mãi toàn đơn"
                       maxlength="30"
                       style="flex: 1; min-width: 0"
                       required
@@ -522,7 +522,7 @@
                     nhận thay thế ưu đãi hiện có
                   </label>
                 </form>
-                <p class="small muted">Coupon lấy từ mục Coupon của Quản lý. Khuyến mãi tự động theo sản phẩm vẫn giữ nguyên; các ưu đãi không cộng dồn. Đổi giỏ hàng sẽ tính lại coupon hoặc gỡ giảm trực tiếp.</p>
+                <p class="small muted">Mã phải là khuyến mãi toàn đơn đang có hiệu lực và đủ điều kiện. Khuyến mãi tự động theo sản phẩm không cộng dồn với mã này.</p>
                 <details>
                   <summary
                     class="small"
@@ -705,5 +705,17 @@
 
     <script th:src="@{/js/pos.js}" defer></script>
     <script th:src="@{/js/product-search.js}" defer></script>
+    <script th:if="${order.status == 'DRAFT' and order.shift_open and (order.discount_mode == 'PROMOTION_CODE' or order.discount_mode == 'COUPON')}">
+      (function refreshPromotionCodeStatus() {
+        window.setTimeout(function () {
+          const active = document.activeElement;
+          if (active && active.matches('input, select, textarea, button')) {
+            refreshPromotionCodeStatus();
+            return;
+          }
+          window.location.reload();
+        }, 30000);
+      })();
+    </script>
   </body>
 </html>

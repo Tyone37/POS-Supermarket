@@ -75,9 +75,6 @@ public class CatalogService {
         if (db.productHasOrderItem(productId)) {
             throw new BusinessException("Không thể xóa sản phẩm đang có trong đơn hàng.");
         }
-        if (db.productHasCoupons(productId)) {
-            throw new BusinessException("Sản phẩm đang được cấu hình trong coupon, không thể xóa.");
-        }
         db.deleteProduct(productId);
     }
 

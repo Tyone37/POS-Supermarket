@@ -474,7 +474,7 @@
                   <span class="muted"
                     >Hình thức ưu đãi:
                     <strong
-                      th:text="${order.discount_mode == 'COUPON' ? 'Mã khuyến mãi (' + order.coupon_code_snapshot + ')' : (order.discount_mode == 'DIRECT_ORDER' ? 'Giảm toàn đơn' : (order.discount_mode == 'DIRECT_ITEM' ? 'Giảm dòng hàng' : 'KM tự động / Không'))}"
+                      th:text="${order.discount_mode == 'PROMOTION_CODE' or order.discount_mode == 'COUPON' ? 'Mã khuyến mãi (' + order.promotion_code_snapshot + ')' : (order.discount_mode == 'DIRECT_ORDER' ? 'Giảm toàn đơn' : (order.discount_mode == 'DIRECT_ITEM' ? 'Giảm dòng hàng' : 'KM tự động / Không'))}"
                     ></strong>
                   </span>
                   <form
@@ -493,13 +493,13 @@
                   </form>
                 </div>
                 <form
-                  th:action="@{/sales/{id}/discount/coupon(id=${order.id})}"
+                      th:action="@{/sales/{id}/discount/promotion-code(id=${order.id})}"
                   method="post"
                   style="display: grid; gap: 6px"
                 >
                   <div style="display: flex; gap: 6px">
                     <input
-                      name="couponCode"
+                      name="promotionCode"
                       aria-label="Mã khuyến mãi toàn đơn"
                       placeholder="Nhập mã khuyến mãi toàn đơn"
                       maxlength="30"
@@ -710,12 +710,12 @@
 
     <script th:src="@{/js/pos.js}" defer></script>
     <script th:src="@{/js/product-search.js}" defer></script>
-    <script th:if="${order.status == 'DRAFT' and order.shift_open and order.discount_mode == 'COUPON'}">
-      (function refreshCouponStatus() {
+    <script th:if="${order.status == 'DRAFT' and order.shift_open and (order.discount_mode == 'PROMOTION_CODE' or order.discount_mode == 'COUPON')}">
+      (function refreshPromotionCodeStatus() {
         window.setTimeout(function () {
           const active = document.activeElement;
           if (active && active.matches('input, select, textarea, button')) {
-            refreshCouponStatus();
+            refreshPromotionCodeStatus();
             return;
           }
           window.location.reload();

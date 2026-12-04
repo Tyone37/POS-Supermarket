@@ -31,7 +31,6 @@ import pos.entity.InvoiceEntity;
 import pos.entity.InventoryMovementEntity;
 import pos.entity.PromotionEntity;
 import pos.entity.PromotionProductEntity;
-import pos.entity.CouponEntity;
 
 @Repository
 @Transactional
@@ -438,43 +437,10 @@ public class PosRepository {
         p.setLifecycleStatus("CANCELED");
         p.setCanceledAt((Timestamp) now);
     }
-    public List<Map<String, Object>> coupons(String term, int offset, int limit) {
-        String escaped = term.replace("!", "!!").replace("%", "!%").replace("_", "!_");
-        return query("select c from CouponEntity c where lower(c.code) like :q escape '!' "
-                + "or lower(c.name) like :q escape '!' order by c.id desc", CouponEntity.class,
-                "q", "%" + escaped.toLowerCase(java.util.Locale.ROOT) + "%")
-                .setFirstResult(offset).setMaxResults(limit).getResultList().stream().map(this::map).toList();
-    }
-    public Optional<Map<String, Object>> coupon(long id, boolean lock) {
-        return find(CouponEntity.class, id, lock).map(this::map);
-    }
-    public boolean productHasCoupons(long id) { return false; }
-    public long saveCoupon(Long id, String code, String name, String type, BigDecimal value, BigDecimal minimum,
-                           Timestamp start, Timestamp end, String status, String scope, Long productId) {
-        var coupon = id == null ? new CouponEntity() : em.find(CouponEntity.class, id);
-        if (id == null) { coupon.setCode(code); }
-        coupon.setName(name);
-        coupon.setDiscountType(type);
-        coupon.setDiscountValue(value);
-        coupon.setMinOrderAmount(minimum);
-        coupon.setStartsAt(start);
-        coupon.setEndsAt(end);
-        coupon.setLifecycleStatus(status);
-        coupon.setScope(scope);
-        coupon.setProductId(productId);
-        if (id == null) { em.persist(coupon); }
-        em.flush();
-        return coupon.getId();
-    }
-    public Optional<Map<String, Object>> couponByCode(String code) {
-        return query("select c from CouponEntity c where upper(c.code)=:code",
-                CouponEntity.class, "code", code == null ? "" : code.strip().toUpperCase())
-                .setMaxResults(1).getResultList().stream().findFirst().map(this::map);
-    }
-    public void orderDiscount(long orderId, String mode, Long couponId, String couponCode, Long approvedBy) {
+    public void orderDiscount(long orderId, String mode, String codeSnapshot, Long approvedBy) {
         var o = em.find(OrderEntity.class, orderId);
         o.setDiscountMode(mode);
-        o.setCouponCodeSnapshot(couponCode);
+        o.setPromotionCodeSnapshot(codeSnapshot);
         o.setApprovedBy(approvedBy);
     }
     public void quantity(long id, Object quantity, Object total) {
@@ -644,21 +610,8 @@ public class PosRepository {
                 "cancellation_reason", value.getCancellationReason(),
                 "create_request_key", value.getCreateRequestKey(),
                 "discount_mode", value.getDiscountMode(),
-                "coupon_code_snapshot", value.getCouponCodeSnapshot(),
+                "promotion_code_snapshot", value.getPromotionCodeSnapshot(),
                 "approved_by", value.getApprovedBy());
-    }
-
-    private Map<String, Object> map(CouponEntity value) {
-        return row("id", value.getId(),
-                "code", value.getCode(),
-                "name", value.getName(),
-                "discount_type", value.getDiscountType(),
-                "discount_value", value.getDiscountValue(),
-                "min_order_amount", value.getMinOrderAmount(),
-                "starts_at", value.getStartsAt(),
-                "ends_at", value.getEndsAt(),
-                "lifecycle_status", value.getLifecycleStatus(),
-                "scope", value.getScope(), "product_id", value.getProductId());
     }
 
     private Map<String, Object> map(OrderItemEntity value) {

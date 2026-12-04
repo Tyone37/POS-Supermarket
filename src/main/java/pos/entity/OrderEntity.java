@@ -54,7 +54,7 @@ public class OrderEntity {
     private String discountMode = "NONE";
 
     @Column(name = "coupon_code_snapshot", length = 30)
-    private String couponCodeSnapshot;
+    private String promotionCodeSnapshot;
 
     @Column(name = "approved_by")
     private Long approvedBy;
@@ -160,8 +160,8 @@ public class OrderEntity {
 
     public String getDiscountMode() { return discountMode; }
     public void setDiscountMode(String discountMode) { this.discountMode = discountMode; }
-    public String getCouponCodeSnapshot() { return couponCodeSnapshot; }
-    public void setCouponCodeSnapshot(String couponCodeSnapshot) { this.couponCodeSnapshot = couponCodeSnapshot; }
+    public String getPromotionCodeSnapshot() { return promotionCodeSnapshot; }
+    public void setPromotionCodeSnapshot(String promotionCodeSnapshot) { this.promotionCodeSnapshot = promotionCodeSnapshot; }
     public Long getApprovedBy() { return approvedBy; }
     public void setApprovedBy(Long approvedBy) { this.approvedBy = approvedBy; }
 }

@@ -448,10 +448,7 @@ public class PosRepository {
     public Optional<Map<String, Object>> coupon(long id, boolean lock) {
         return find(CouponEntity.class, id, lock).map(this::map);
     }
-    public boolean productHasCoupons(long id) {
-        return !query("select c.id from CouponEntity c where c.productId=:id", Long.class, "id", id)
-                .setMaxResults(1).getResultList().isEmpty();
-    }
+    public boolean productHasCoupons(long id) { return false; }
     public long saveCoupon(Long id, String code, String name, String type, BigDecimal value, BigDecimal minimum,
                            Timestamp start, Timestamp end, String status, String scope, Long productId) {
         var coupon = id == null ? new CouponEntity() : em.find(CouponEntity.class, id);
@@ -477,7 +474,6 @@ public class PosRepository {
     public void orderDiscount(long orderId, String mode, Long couponId, String couponCode, Long approvedBy) {
         var o = em.find(OrderEntity.class, orderId);
         o.setDiscountMode(mode);
-        o.setCouponId(couponId);
         o.setCouponCodeSnapshot(couponCode);
         o.setApprovedBy(approvedBy);
     }
@@ -648,7 +644,6 @@ public class PosRepository {
                 "cancellation_reason", value.getCancellationReason(),
                 "create_request_key", value.getCreateRequestKey(),
                 "discount_mode", value.getDiscountMode(),
-                "coupon_id", value.getCouponId(),
                 "coupon_code_snapshot", value.getCouponCodeSnapshot(),
                 "approved_by", value.getApprovedBy());
     }

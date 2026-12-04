@@ -10,13 +10,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
-import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pos.dto.CouponForm;
 import pos.exception.BusinessException;
 import pos.repository.PosRepository;
 
-@Service
 public class CouponService {
     private static final int PAGE_SIZE = 20;
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");

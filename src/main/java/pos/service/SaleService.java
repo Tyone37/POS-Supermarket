@@ -94,6 +94,10 @@ public class SaleService {
             if (!items.isEmpty()) {
                 var now = PosSupport.now();
                 String mode = currentDiscountMode(order, items);
+                if ("COUPON".equals(mode) && removeUnavailableCoupon(order, items, now)) {
+                    order = ownedOrder(username, id);
+                    order.put("coupon_removed", true);
+                }
                 boolean refreshed = !"COUPON".equals(mode) && !"DIRECT_ITEM".equals(mode)
                         && !"DIRECT_ORDER".equals(mode)
                         && refreshOrderPromotions(id, items, now);
@@ -352,6 +356,11 @@ public class SaleService {
         var now = PosSupport.now();
         String mode = currentDiscountMode(order, items);
         if ("COUPON".equals(mode)) {
+            if (removeUnavailableCoupon(order, items, now)) {
+                order = ownedOrder(username, orderId);
+                throw new BusinessException("Mã ưu đãi đã hết hiệu lực. Đã gỡ mã và tính lại đơn thành "
+                        + order.get("total_amount") + " VNĐ. Vui lòng kiểm tra số tiền mới trước khi thanh toán.");
+            }
             validateStoredCoupon(order, items, now);
         } else if (!"DIRECT_ITEM".equals(mode) && !"DIRECT_ORDER".equals(mode)) {
             boolean priceChanged = refreshOrderPromotions(orderId, items, now);
@@ -396,22 +405,7 @@ public class SaleService {
         }
         String code = PosSupport.text(couponCode, "Mã coupon", 30).toUpperCase(Locale.ROOT);
         var now = PosSupport.now();
-        var couponOpt = db.couponByCode(code);
-        Long couponId = null;
         BigDecimal subtotal = orderGrossSubtotal(items);
-        BigDecimal discount;
-        if (couponOpt.isPresent()) {
-            var coupon = couponOpt.get();
-            var plan = CouponDiscountCalculator.plan(coupon, items, now);
-            String currentMode = currentDiscountMode(order, items);
-            if (!"NONE".equals(currentMode) && !confirmed) {
-                throw new BusinessException("Đơn hàng đang áp dụng ưu đãi khác. Vui lòng xác nhận thay thế (không cộng dồn).");
-            }
-            writeDiscountPlan(plan);
-            db.orderDiscount(orderId, "COUPON", PosSupport.id(coupon, "id"), code, null);
-            recalculate(orderId);
-            return;
-        }
         var promo = db.promotionByCode(code)
                 .filter(p -> "ORDER".equals(p.get("apply_scope")))
                 .orElseThrow(() -> new BusinessException("Mã coupon không tồn tại."));
@@ -421,27 +415,23 @@ public class SaleService {
             throw new BusinessException("Mã khuyến mãi chưa đến hạn hoặc đã hết hiệu lực.");
         }
         int minQty = promo.get("min_quantity") instanceof Number n ? n.intValue() : 0;
-        BigDecimal totalQty = items.stream()
-                .map(i -> (BigDecimal) i.get("quantity"))
+        BigDecimal totalQty = items.stream().map(i -> (BigDecimal) i.get("quantity"))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (totalQty.compareTo(BigDecimal.valueOf(minQty)) < 0) {
             throw new BusinessException("Đơn hàng cần tối thiểu " + minQty + " sản phẩm để áp dụng mã khuyến mãi này.");
         }
         BigDecimal percent = (BigDecimal) promo.get("discount_percent");
-        discount = subtotal.multiply(percent).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP).setScale(2);
+        BigDecimal discount = subtotal.multiply(percent).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP).setScale(2);
         if (discount.signum() <= 0 || discount.compareTo(subtotal) > 0) {
             throw new BusinessException("Giá trị giảm của coupon không hợp lệ hoặc vượt quá tổng đơn.");
         }
-
         String currentMode = currentDiscountMode(order, items);
         if (!"NONE".equals(currentMode) && !confirmed) {
             throw new BusinessException("Đơn hàng đang áp dụng ưu đãi khác. Vui lòng xác nhận thay thế (không cộng dồn).");
         }
-
         clearDiscounts(orderId, items);
         allocateOrderDiscount(items, discount);
         db.orderDiscount(orderId, "COUPON", null, code, null);
-
         recalculate(orderId);
     }
 
@@ -604,10 +594,19 @@ public class SaleService {
     private void validateStoredCoupon(Map<String, Object> order, List<Map<String, Object>> items,
                                       java.sql.Timestamp now) {
         String code = (String) order.get("coupon_code_snapshot");
-
-        var coupon = db.couponByCode(code).orElseThrow(() -> new BusinessException(
-                "Coupon không còn khả dụng. Vui lòng gỡ ưu đãi trước khi thanh toán."));
-        for (var allocation : CouponDiscountCalculator.plan(coupon, items, now)) {
+        var promo = db.promotionByCode(code).filter(p -> "ORDER".equals(p.get("apply_scope")))
+                .orElseThrow(() -> new BusinessException("Mã khuyến mãi không còn khả dụng."));
+        if (!"ENABLED".equals(promo.get("lifecycle_status"))
+                || now.before((java.sql.Timestamp) promo.get("starts_at"))
+                || !now.before((java.sql.Timestamp) promo.get("ends_at"))) {
+            throw new BusinessException("Mã khuyến mãi đã hết hiệu lực.");
+        }
+        int minimum = promo.get("min_quantity") instanceof Number n ? n.intValue() : 0;
+        BigDecimal quantity = items.stream().map(i -> (BigDecimal) i.get("quantity")).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (quantity.compareTo(BigDecimal.valueOf(minimum)) < 0) throw new BusinessException("Đơn hàng không còn đủ điều kiện áp dụng mã.");
+        BigDecimal discount = orderGrossSubtotal(items).multiply((BigDecimal) promo.get("discount_percent"))
+                .divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP).setScale(2);
+        for (var allocation : CouponDiscountCalculator.orderPlan(items, discount)) {
             var item = allocation.item();
             if (allocation.discount().compareTo((BigDecimal) item.get("discount_amount")) != 0
                     || allocation.total().compareTo((BigDecimal) item.get("line_total")) != 0) {
@@ -621,11 +620,23 @@ public class SaleService {
         long id = PosSupport.id(order, "id");
         if ("COUPON".equals(mode)) {
             var items = db.items(id);
-            var coupon = db.couponByCode((String) order.get("coupon_code_snapshot"));
+            var coupon = db.promotionByCode((String) order.get("coupon_code_snapshot"))
+                    .filter(p -> "ORDER".equals(p.get("apply_scope")));
             List<CouponDiscountCalculator.Allocation> plan = null;
             try {
                 if (coupon.isPresent()) {
-                    plan = CouponDiscountCalculator.plan(coupon.get(), items, PosSupport.now());
+                    var promo = coupon.get();
+                    var now = PosSupport.now();
+                    int min = promo.get("min_quantity") instanceof Number n ? n.intValue() : 0;
+                    BigDecimal qty = items.stream().map(i -> (BigDecimal) i.get("quantity")).reduce(BigDecimal.ZERO, BigDecimal::add);
+                    if ("ENABLED".equals(promo.get("lifecycle_status"))
+                            && now.after((java.sql.Timestamp) promo.get("starts_at"))
+                            && now.before((java.sql.Timestamp) promo.get("ends_at"))
+                            && qty.compareTo(BigDecimal.valueOf(min)) >= 0) {
+                        BigDecimal amount = orderGrossSubtotal(items).multiply((BigDecimal) promo.get("discount_percent"))
+                                .divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP).setScale(2);
+                        plan = CouponDiscountCalculator.orderPlan(items, amount);
+                    }
                 }
             } catch (BusinessException invalidCoupon) {
                 // Editing the cart can remove the eligible product or the minimum order value.
@@ -642,6 +653,27 @@ public class SaleService {
             refreshOrderPromotions(id, items, PosSupport.now());
         }
         recalculate(id);
+    }
+
+    /** Expired or disabled order promotions are removed; automatic product promotions are recalculated. */
+    private boolean removeUnavailableCoupon(Map<String, Object> order, List<Map<String, Object>> items,
+                                            java.sql.Timestamp now) {
+        String code = (String) order.get("coupon_code_snapshot");
+        var coupon = code == null ? java.util.Optional.<Map<String, Object>>empty()
+                : db.promotionByCode(code).filter(p -> "ORDER".equals(p.get("apply_scope")));
+        boolean unavailable = coupon.isEmpty();
+        if (coupon.isPresent()) {
+            var row = coupon.get();
+            unavailable = !"ENABLED".equals(row.get("lifecycle_status"))
+                    || now.before((java.sql.Timestamp) row.get("starts_at"))
+                    || !now.before((java.sql.Timestamp) row.get("ends_at"));
+        }
+        if (!unavailable) return false;
+        long orderId = PosSupport.id(order, "id");
+        clearDiscounts(orderId, items);
+        refreshOrderPromotions(orderId, items, now);
+        recalculate(orderId);
+        return true;
     }
 
     private boolean refreshOrderPromotions(long orderId, List<Map<String, Object>> items, Object now) {

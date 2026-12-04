@@ -191,6 +191,9 @@ public class PosController {
         if ("DRAFT".equals(order.get("status")) && !Boolean.TRUE.equals(order.get("shift_open"))) {
             return "redirect:/shifts";
         }
+        if (Boolean.TRUE.equals(order.get("coupon_removed"))) {
+            model.addAttribute("message", "Coupon đã hết hạn hoặc không còn hiệu lực. Đã gỡ coupon và tính lại số tiền cần trả.");
+        }
         model.addAttribute("order", order);
         model.addAttribute("items", sales.items(actor.getName(), id));
         var products = catalog.search(q, category, true, Math.max(0, page));
@@ -321,10 +324,20 @@ public class PosController {
         if ("DRAFT".equals(order.get("status")) && !Boolean.TRUE.equals(order.get("shift_open"))) {
             return "redirect:/shifts";
         }
+        if (Boolean.TRUE.equals(order.get("coupon_removed"))) {
+            flash.addFlashAttribute("message", "Coupon đã hết hạn. Đã gỡ và tính lại số tiền; vui lòng kiểm tra đơn trước khi thanh toán.");
+            return "redirect:/sales/" + id;
+        }
         if ("DRAFT".equals(order.get("status"))) {
             var issues = sales.checkoutIssues(actor.getName(), id);
             if (!issues.isEmpty()) {
                 flash.addFlashAttribute("checkoutIssues", issues);
+                return "redirect:/sales/" + id;
+            }
+            // Re-read after checkout validation in case the coupon expired between the two checks.
+            order = sales.view(actor.getName(), id);
+            if (Boolean.TRUE.equals(order.get("coupon_removed"))) {
+                flash.addFlashAttribute("message", "Coupon đã hết hạn. Đã gỡ và tính lại số tiền; vui lòng kiểm tra đơn trước khi thanh toán.");
                 return "redirect:/sales/" + id;
             }
         }

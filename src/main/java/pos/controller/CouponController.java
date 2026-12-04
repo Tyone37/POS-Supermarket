@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
-import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,7 +20,6 @@ import pos.dto.CouponForm;
 import pos.exception.BusinessException;
 import pos.service.CouponService;
 
-@Controller
 public class CouponController {
     private final CouponService coupons;
     private final PosTime time;

@@ -50,7 +50,7 @@ abstract class Sprint2Support {
 
     // Capture evidence before @AfterEach closes the browser, including assertion failures.
     @RegisterExtension final AfterTestExecutionCallback evidence = context -> {
-        Path dir = Path.of("target", "automation-evidence", context.getRequiredTestClass().getSimpleName());
+        Path dir = Path.of(System.getProperty("automation.evidence.dir", "target/automation-evidence"), context.getRequiredTestClass().getSimpleName(), Integer.toHexString(context.getUniqueId().hashCode()));
         if (context.getExecutionException().isEmpty()) {
             Files.deleteIfExists(dir.resolve("failure.png"));
             Files.deleteIfExists(dir.resolve("failure.html"));
@@ -58,6 +58,7 @@ abstract class Sprint2Support {
         }
         if (driver == null) return;
         Files.createDirectories(dir);
+        Files.writeString(dir.resolve("test.txt"), context.getDisplayName());
         Files.write(dir.resolve("failure.png"), ((ChromeDriver) driver).getScreenshotAs(OutputType.BYTES));
         Files.writeString(dir.resolve("failure.html"), driver.getPageSource());
     };
@@ -174,10 +175,8 @@ abstract class Sprint2Support {
         assertAll(() -> money("total_amount", expected),
                 () -> assertEquals(expected, visible, "Cart displayed total"));
     }
-    void couponFixture() {
-        db.update("insert into coupons(id,code,name,discount_type,discount_value,min_order_amount,starts_at,ends_at,"
-                + "lifecycle_status,scope) values(1,'AUTO10','Automation Coupon','PERCENT',10,0,?,?,'ENABLED','ORDER')",
-                utc(Instant.now().minusSeconds(3600)), utc(Instant.now().plusSeconds(86400)));
+    void orderPromotionFixture() {
+        db.update("insert into promotions(id,code,name,discount_percent,starts_at,ends_at,lifecycle_status,apply_scope,min_quantity) values(1,'AUTO10','Automation Order Promotion',10,?,?,'ENABLED','ORDER',0)", utc(Instant.now().minusSeconds(3600)), utc(Instant.now().plusSeconds(86400)));
     }
     void promotionFixture() {
         db.update("insert into promotions(id,code,name,discount_percent,starts_at,ends_at,lifecycle_status,apply_scope,min_quantity) "
@@ -203,8 +202,8 @@ abstract class Sprint2Support {
         element("#create-promotion input[name='productIds'][value='1']").click();
         submit("#create-promotion form");
     }
-    void applyCoupon() {
-        fill("input[name='couponCode']", "AUTO10"); submit("form[action$='/discount/coupon']");
+    void applyPromotionCode() {
+        fill("input[name='promotionCode']", "AUTO10"); submit("form[action$='/discount/promotion-code']");
         cartTotal("135000"); money("discount_amount", "15000");
     }
     void direct(String value, String manager, String password) {

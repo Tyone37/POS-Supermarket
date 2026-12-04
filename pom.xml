@@ -16,6 +16,7 @@
     <description>Supermarket point of sale application</description>
     <properties>
         <java.version>21</java.version>
+        <automation.build.directory>${project.basedir}/target</automation.build.directory>
     </properties>
     <dependencies>
         <dependency>
@@ -60,6 +61,7 @@
         </dependency>
     </dependencies>
     <build>
+        <directory>${automation.build.directory}</directory>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

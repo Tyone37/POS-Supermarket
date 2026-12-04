@@ -39,7 +39,7 @@ function Invoke-TestSql([string]$Query, [string]$InputFile, [switch]$UseTestData
     return $output.Trim()
 }
 
-# Only this fixed database can be created/imported. Existing schemas are never dropped/replaced.
+# Only this fixed test database can be created/imported or migrated. Never use pos.
 Invoke-TestSql -Query "CREATE DATABASE IF NOT EXISTS $testDatabase CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;" | Out-Null
 $count = [int](Invoke-TestSql -Query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$testDatabase';")
 if ($count -eq 0) {
@@ -49,3 +49,11 @@ if ($count -eq 0) {
 } else {
     Write-Output "Reusing $testDatabase ($count tables); schema not overwritten. Hibernate will validate it."
 }
+
+# PR46 removed coupons. Migrate only these obsolete objects in the disposable test database.
+$oldForeignKey = [int](Invoke-TestSql -Query "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='$testDatabase' AND TABLE_NAME='orders' AND CONSTRAINT_NAME='fk_order_coupon';")
+if ($oldForeignKey) { Invoke-TestSql -Query 'ALTER TABLE orders DROP FOREIGN KEY fk_order_coupon;' -UseTestDatabase | Out-Null }
+$oldCouponId = [int](Invoke-TestSql -Query "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='$testDatabase' AND TABLE_NAME='orders' AND COLUMN_NAME='coupon_id';")
+if ($oldCouponId) { Invoke-TestSql -Query 'ALTER TABLE orders DROP COLUMN coupon_id;' -UseTestDatabase | Out-Null }
+Invoke-TestSql -Query 'DROP TABLE IF EXISTS coupons;' -UseTestDatabase | Out-Null
+Write-Output "PR46 schema migration verified in $testDatabase only."

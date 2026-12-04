@@ -1,4 +1,4 @@
--- Structure only, exported from synchronized MySQL pos on 2026-12-04.
+-- Structure only, aligned with PR46: no coupon table or coupon_id; historical coupon_code_snapshot is retained.
 -- Import only into the dedicated pos_sprint2_automation database.
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
@@ -31,28 +31,6 @@ CREATE TABLE `accounts` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `coupons` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `code` varchar(30) NOT NULL,
-  `name` varchar(200) NOT NULL,
-  `discount_type` varchar(10) NOT NULL,
-  `discount_value` decimal(18,2) NOT NULL,
-  `min_order_amount` decimal(18,2) NOT NULL DEFAULT '0.00',
-  `starts_at` datetime(3) NOT NULL,
-  `ends_at` datetime(3) NOT NULL,
-  `lifecycle_status` varchar(10) NOT NULL DEFAULT 'ENABLED',
-  `scope` varchar(10) NOT NULL DEFAULT 'ORDER',
-  `product_id` bigint unsigned DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `code` (`code`),
-  KEY `fk_coupon_product` (`product_id`),
-  CONSTRAINT `fk_coupon_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `ck_coupon_scope` CHECK ((((`scope` = _utf8mb4'ORDER') and (`product_id` is null)) or ((`scope` = _utf8mb4'PRODUCT') and (`product_id` is not null)))),
-  CONSTRAINT `coupons_chk_1` CHECK ((`discount_type` in (_utf8mb4'PERCENT',_utf8mb4'AMOUNT'))),
-  CONSTRAINT `coupons_chk_2` CHECK ((((`discount_type` = _utf8mb4'PERCENT') and (`discount_value` > 0) and (`discount_value` <= 100)) or ((`discount_type` = _utf8mb4'AMOUNT') and (`discount_value` > 0)))),
-  CONSTRAINT `coupons_chk_3` CHECK ((`starts_at` < `ends_at`)),
-  CONSTRAINT `coupons_chk_4` CHECK ((`lifecycle_status` in (_utf8mb4'ENABLED',_utf8mb4'DISABLED')))
-) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -176,17 +154,14 @@ CREATE TABLE `orders` (
   `cancellation_reason` varchar(255) DEFAULT NULL,
   `create_request_key` varchar(64) NOT NULL,
   `discount_mode` varchar(20) NOT NULL DEFAULT 'NONE',
-  `coupon_id` bigint unsigned DEFAULT NULL,
   `coupon_code_snapshot` varchar(30) DEFAULT NULL,
   `approved_by` bigint unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `order_no` (`order_no`),
   UNIQUE KEY `uq_order_create_request` (`create_request_key`),
   KEY `idx_orders_shift_status` (`shift_id`,`status`),
-  KEY `fk_order_coupon` (`coupon_id`),
   KEY `fk_order_approver` (`approved_by`),
   CONSTRAINT `fk_order_approver` FOREIGN KEY (`approved_by`) REFERENCES `accounts` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_order_coupon` FOREIGN KEY (`coupon_id`) REFERENCES `coupons` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `orders_ibfk_1` FOREIGN KEY (`shift_id`) REFERENCES `shifts` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `orders_chk_1` CHECK ((`status` in (_utf8mb4'DRAFT',_utf8mb4'PENDING',_utf8mb4'PAID',_utf8mb4'CANCELLED'))),
   CONSTRAINT `orders_chk_2` CHECK (((`subtotal_amount` >= 0) and (`discount_amount` >= 0) and (`discount_amount` <= `subtotal_amount`) and (`total_amount` = (`subtotal_amount` - `discount_amount`)))),

@@ -1,0 +1,148 @@
+package pos.Sprint3_Toan_Unittest;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import pos.config.PosTime;
+import pos.config.SecurityConfig;
+import pos.controller.SalesReportController;
+import pos.controller.UiViewAdvice;
+import pos.dto.SalesReport;
+import pos.entity.Account;
+import pos.repository.AccountRepository;
+import pos.service.CustomUserDetailsService;
+import pos.service.SalesReportService;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(controllers = SalesReportController.class,
+        excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = UiViewAdvice.class))
+@Import({SecurityConfig.class, CustomUserDetailsService.class, PosTime.class})
+class SalesReportViewTest {
+    private static final LocalDate FROM = LocalDate.of(2026, 12, 8);
+    private static final LocalDate TO = FROM.plusDays(1);
+
+    @Autowired private MockMvc mvc;
+    @MockitoBean private AccountRepository accounts;
+    @MockitoBean private SalesReportService reports;
+
+    @BeforeEach
+    void setup() {
+        for (String role : List.of("MANAGER", "CASHIER", "ADMIN")) {
+            when(accounts.findByUsername(role)).thenReturn(Optional.of(
+                    new Account(7L, role, "unused", "Người dùng", role, "ACTIVE", Set.of())));
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2026-12-09,2026-12-08", "2026-02-30,2026-12-09", "2026-12-08,''"})
+    void scrum53InvalidPeriodDoesNotRunAReport(String from, String to) throws Exception {
+        mvc.perform(request("/reports", "MANAGER").param("from", from).param("to", to))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(not(containsString("id=\"report-revenue\""))));
+        verifyNoInteractions(reports);
+    }
+
+    @Test
+    void scrum53EmptyPeriodDisplaysZerosAndAnEmptyState() throws Exception {
+        when(reports.summary(FROM, FROM)).thenReturn(new SalesReport.Summary(
+                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false));
+
+        mvc.perform(request("/reports", "MANAGER").param("from", FROM.toString()).param("to", FROM.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Không có hóa đơn hoàn tất trong kỳ")))
+                .andExpect(content().string(containsString("id=\"report-count\">0")));
+    }
+
+    @Test
+    void scrum54And55DisplayAllThreeMetricsAndPreserveThePeriod() throws Exception {
+        when(reports.summary(FROM, TO)).thenReturn(new SalesReport.Summary(totals(),
+                List.of(new SalesReport.ChartPoint(FROM, FROM, BigDecimal.ZERO, 0, 0),
+                        new SalesReport.ChartPoint(TO, TO, new BigDecimal("90000.00"), 2, 100)),
+                new BigDecimal("90000.00"), false));
+
+        mvc.perform(period("/reports", "MANAGER"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"report-revenue\">90.000,00")))
+                .andExpect(content().string(containsString("id=\"report-count\">2")))
+                .andExpect(content().string(containsString("id=\"report-average\">45.000,00")))
+                .andExpect(content().string(containsString("/reports/invoices?from=2026-12-08&amp;to=2026-12-09")))
+                .andExpect(content().string(containsString("Doanh thu theo ngày")))
+                .andExpect(content().string(containsString("data-period=\"08/12/2026\"")))
+                .andExpect(content().string(containsString("href=\"/reports/invoices?from=2026-12-08&amp;to=2026-12-08\">0 hóa đơn</a>")))
+                .andExpect(content().string(containsString("data-invoices-url=\"/reports/invoices?from=2026-12-09&amp;to=2026-12-09\"")))
+                .andExpect(content().string(containsString("--bar-height: 100%")))
+                .andExpect(content().string(containsString("/js/revenue-chart.js")));
+    }
+
+    @Test
+    void scrum58DisplaysInvoiceSnapshotsFromMultipleShiftsAndLinksToDetails() throws Exception {
+        var time = Timestamp.from(Instant.parse("2026-12-07T17:00:00Z"));
+        var rows = List.of(
+                new SalesReport.InvoiceRow(12L, "HD-12", time, "Thu ngân 1", "CA-01", new BigDecimal("30000.00")),
+                new SalesReport.InvoiceRow(13L, "HD-13", time, "Thu ngân 2", "CA-02", new BigDecimal("60000.00")));
+        when(reports.reconcile(FROM, TO, 0)).thenReturn(new SalesReport.Reconciliation(totals(), rows, 0, false));
+
+        mvc.perform(period("/reports/invoices", "MANAGER"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/invoices/12\">HD-12")))
+                .andExpect(content().string(containsString("href=\"/invoices/13\">HD-13")))
+                .andExpect(content().string(containsString("08/12/2026 00:00:00")))
+                .andExpect(content().string(containsString("Thu ngân 1")))
+                .andExpect(content().string(containsString("CA-01")))
+                .andExpect(content().string(containsString("CA-02")))
+                .andExpect(content().string(containsString("id=\"report-revenue\">90.000,00")))
+                .andExpect(content().string(containsString("/reports?from=2026-12-08&amp;to=2026-12-09")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"/reports,CASHIER", "/reports,ADMIN", "/reports/invoices,CASHIER", "/reports/invoices,ADMIN"})
+    void scrum58DirectAccessRequiresManager(String path, String role) throws Exception {
+        mvc.perform(period(path, role)).andExpect(status().isForbidden());
+        verifyNoInteractions(reports);
+    }
+
+    @Test
+    void scrum58AnonymousAccessRequiresLogin() throws Exception {
+        mvc.perform(get("/reports/invoices")).andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+        verifyNoInteractions(reports);
+    }
+
+    private MockHttpServletRequestBuilder period(String path, String role) {
+        return request(path, role).param("from", FROM.toString()).param("to", TO.toString());
+    }
+
+    private MockHttpServletRequestBuilder request(String path, String role) {
+        return get(path).with(user(role).roles(role))
+                .flashAttr("uiDisplayName", "Người dùng").flashAttr("uiInitials", "ND");
+    }
+
+    private SalesReport.Totals totals() {
+        return new SalesReport.Totals(new BigDecimal("90000.00"), 2, new BigDecimal("45000.00"));
+    }
+}

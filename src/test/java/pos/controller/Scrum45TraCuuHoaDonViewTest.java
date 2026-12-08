@@ -35,6 +35,7 @@ import pos.service.InvoiceSearchService;
 import pos.service.SaleService;
 import pos.service.ShiftService;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -85,6 +86,17 @@ class Scrum45TraCuuHoaDonViewTest {
                 .andExpect(content().string(containsString("Không có hóa đơn phù hợp")))
                 .andExpect(content().string(containsString("href=\"/invoices\"")));
         verify(invoices).search(eq(role), any(), eq(0));
+    }
+
+    @Test
+    void theTaiKhoanGuiDangXuatBangPostVaCoCsrf() throws Exception {
+        mvc.perform(request("/invoices", "MANAGER")).andExpect(status().isOk())
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<form class=\"app-logout\" action=\"/logout\" method=\"post\">"
+                        + "(?=(?:(?!</form>).)*name=\"_csrf\")"
+                        + "(?:(?!</form>).)*<button class=\"account-chip\" type=\"submit\""
+                        + " aria-label=\"Đăng xuất\" aria-haspopup=\"dialog\" aria-controls=\"logout-confirmation\".*")))
+                .andExpect(content().string(containsString("id=\"logout-confirmation\"")));
     }
 
     @Test

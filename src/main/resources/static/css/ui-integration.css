@@ -63,9 +63,9 @@ button:disabled { cursor:not-allowed; }
 .account-copy > strong { font-size:12px; font-weight:600; line-height:1.45; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .account-role { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:11px; line-height:1.4; }
 .account-role > i { width:5px; height:5px; border-radius:50%; background:var(--success); }
-.account-chevron { width:16px; height:16px; margin-left:10px; flex-shrink:0; color:var(--muted); }
+.account-logout-icon { width:16px; height:16px; margin-left:10px; flex-shrink:0; color:var(--muted); }
 [data-cart-notice][hidden] { display:none!important; }
-@media(max-width:600px){.account-chip { gap:7px; padding:3px; }.account-avatar { width:32px; height:32px; border-radius:10px; font-size:11px; }.account-copy > strong { font-size:10px; max-width:125px; }.account-role { font-size:9px; }.account-chevron { margin-left:1px; width:13px; }.account-copy { gap:2px; }}
+@media(max-width:600px){.account-chip { gap:7px; padding:3px; }.account-avatar { width:32px; height:32px; border-radius:10px; font-size:11px; }.account-copy > strong { font-size:10px; max-width:125px; }.account-role { font-size:9px; }.account-logout-icon { margin-left:1px; width:13px; }.account-copy { gap:2px; }}
 .standalone-message { width:calc(100% - 32px); max-width:680px; margin:8vh auto; }
 /* Currency is a separate compact label, never an underlined glyph. */
 .currency-unit { display:inline-block; vertical-align:middle; margin-left:5px; padding:2px 5px; border:1px solid #d6e4fb; border-radius:5px; background:#edf4ff; color:var(--primary); font-size:10px!important; font-weight:600!important; line-height:1.35!important; letter-spacing:.2px; text-decoration:none!important; white-space:nowrap; }
@@ -161,4 +161,22 @@ button:disabled { cursor:not-allowed; }
   min-height:18px;
   margin:0;
   padding:0;
+}
+
+.revenue-chart { min-width:0; }
+.revenue-chart-selection { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; margin-bottom:14px; }
+.revenue-chart-plot { display:flex; gap:12px; min-width:0; }
+.revenue-chart-axis { flex:none; display:flex; flex-direction:column; justify-content:space-between; height:168px; color:var(--muted); font-size:11px; text-align:right; white-space:nowrap; }
+.revenue-chart-scroll { flex:1; min-width:0; overflow-x:auto; padding:4px 4px 6px; }
+.revenue-chart-bars { display:flex; gap:8px; min-width:min-content; background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 55px) 0 0/100% 166px no-repeat; }
+.revenue-chart-point { flex:1 0 36px; display:grid; grid-template-rows:166px auto; justify-items:center; gap:7px; background:none; border:0; padding:0 3px; cursor:pointer; color:var(--muted); font-size:11px; }
+.revenue-chart-point:focus-visible { outline:2px solid var(--primary); outline-offset:2px; border-radius:4px; }
+.revenue-chart-track { width:100%; display:flex; align-items:end; justify-content:center; }
+.revenue-chart-bar { width:min(100%, 42px); height:max(2px,var(--bar-height)); border-radius:5px 5px 0 0; background:var(--primary); opacity:.58; }
+.revenue-chart-point:hover .revenue-chart-bar,
+.revenue-chart-point[aria-pressed=true] .revenue-chart-bar { opacity:1; }
+.revenue-chart-point[aria-pressed=true] { color:var(--primary); font-weight:700; }
+@media (max-width:600px) {
+  .revenue-chart-plot { gap:6px; }
+  .revenue-chart-axis { max-width:78px; white-space:normal; overflow-wrap:anywhere; }
 }

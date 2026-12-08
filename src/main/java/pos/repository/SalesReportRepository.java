@@ -2,6 +2,7 @@ package pos.repository;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
+import java.math.BigDecimal;
 import org.springframework.stereotype.Repository;
 import pos.dto.SalesReport;
 
@@ -21,9 +22,11 @@ public class SalesReportRepository {
         this.entityManager = entityManager;
     }
 
-    public long count(SalesReport.Period period) {
-        return inPeriod("select count(i.id)\n" + COMPLETED_IN_PERIOD, Long.class, period)
-                .getSingleResult();
+    public Aggregate aggregate(SalesReport.Period period) {
+        Object[] row = inPeriod("select sum(i.totalAmount), count(i.id)\n" + COMPLETED_IN_PERIOD,
+                Object[].class, period).getSingleResult();
+        BigDecimal revenue = row[0] == null ? BigDecimal.ZERO : (BigDecimal) row[0];
+        return new Aggregate(revenue, (Long) row[1]);
     }
 
     private <T> TypedQuery<T> inPeriod(String jpql, Class<T> type, SalesReport.Period period) {
@@ -32,4 +35,5 @@ public class SalesReportRepository {
                 .setParameter("end", period.endExclusive());
     }
 
+    public record Aggregate(BigDecimal revenue, long invoiceCount) {}
 }

@@ -27,9 +27,18 @@
         </form>
         <p class="muted">Theo giờ Việt Nam. Để xem một ngày, chọn cùng ngày ở hai ô.</p>
       </section>
-      <section class="card empty" th:if="${emptyPeriod}">
-        <h2>Không có hóa đơn hoàn tất trong kỳ</h2>
-      </section>
+      <th:block th:if="${totals != null}">
+        <section class="stats report-stats" aria-label="Chỉ số toàn kỳ">
+          <article class="card stat featured">
+            <h2 class="label">Tổng doanh thu</h2>
+            <p class="value number" id="report-revenue" th:text="${#numbers.formatDecimal(totals.revenue,1,'POINT',2,'COMMA')} + ' ₫'"></p>
+            <p class="note">Tiền bán hàng sau giảm, chưa trừ trả hàng và hoàn tiền</p>
+          </article>
+        </section>
+        <section class="card empty" th:if="${totals.invoiceCount == 0}">
+          <h2>Không có hóa đơn hoàn tất trong kỳ</h2>
+        </section>
+      </th:block>
     </main>
   </div>
 </div>

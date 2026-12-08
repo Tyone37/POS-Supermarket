@@ -1,5 +1,7 @@
 package pos.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import org.springframework.stereotype.Service;
@@ -18,8 +20,7 @@ public class SalesReportService {
     }
 
     public SalesReport.Totals totals(LocalDate from, LocalDate to) {
-        var aggregate = reports.aggregate(period(from, to));
-        return new SalesReport.Totals(aggregate.revenue(), aggregate.invoiceCount());
+        return totals(reports.aggregate(period(from, to)));
     }
 
     private SalesReport.Period period(LocalDate from, LocalDate to) {
@@ -28,4 +29,10 @@ public class SalesReportService {
                 Timestamp.from(to.plusDays(1).atStartOfDay(PosTime.BUSINESS_ZONE).toInstant()));
     }
 
+    private SalesReport.Totals totals(SalesReportRepository.Aggregate aggregate) {
+        long count = aggregate.invoiceCount();
+        BigDecimal average = count == 0 ? BigDecimal.ZERO
+                : aggregate.revenue().divide(BigDecimal.valueOf(count), 2, RoundingMode.HALF_UP);
+        return new SalesReport.Totals(aggregate.revenue(), count, average);
+    }
 }

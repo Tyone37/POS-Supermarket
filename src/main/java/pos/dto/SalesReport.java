@@ -8,6 +8,6 @@ public final class SalesReport {
 
     public record Period(Timestamp startInclusive, Timestamp endExclusive) {}
 
-    public record Totals(BigDecimal revenue, long invoiceCount) {}
+    public record Totals(BigDecimal revenue, long invoiceCount, BigDecimal averageInvoiceValue) {}
 
 }

@@ -63,9 +63,9 @@ button:disabled { cursor:not-allowed; }
 .account-copy > strong { font-size:12px; font-weight:600; line-height:1.45; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .account-role { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:11px; line-height:1.4; }
 .account-role > i { width:5px; height:5px; border-radius:50%; background:var(--success); }
-.account-chevron { width:16px; height:16px; margin-left:10px; flex-shrink:0; color:var(--muted); }
+.account-logout-icon { width:16px; height:16px; margin-left:10px; flex-shrink:0; color:var(--muted); }
 [data-cart-notice][hidden] { display:none!important; }
-@media(max-width:600px){.account-chip { gap:7px; padding:3px; }.account-avatar { width:32px; height:32px; border-radius:10px; font-size:11px; }.account-copy > strong { font-size:10px; max-width:125px; }.account-role { font-size:9px; }.account-chevron { margin-left:1px; width:13px; }.account-copy { gap:2px; }}
+@media(max-width:600px){.account-chip { gap:7px; padding:3px; }.account-avatar { width:32px; height:32px; border-radius:10px; font-size:11px; }.account-copy > strong { font-size:10px; max-width:125px; }.account-role { font-size:9px; }.account-logout-icon { margin-left:1px; width:13px; }.account-copy { gap:2px; }}
 .standalone-message { width:calc(100% - 32px); max-width:680px; margin:8vh auto; }
 /* Currency is a separate compact label, never an underlined glyph. */
 .currency-unit { display:inline-block; vertical-align:middle; margin-left:5px; padding:2px 5px; border:1px solid #d6e4fb; border-radius:5px; background:#edf4ff; color:var(--primary); font-size:10px!important; font-weight:600!important; line-height:1.35!important; letter-spacing:.2px; text-decoration:none!important; white-space:nowrap; }

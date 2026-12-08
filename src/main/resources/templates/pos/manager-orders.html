@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/pos :: head('Đơn hàng')}"></head>
+<body class="pos-app">
+<a class="skip" href="#main-content">Đến nội dung chính</a>
+<div class="frame">
+  <aside th:replace="~{layout/pos :: sidebar}"></aside>
+  <button class="nav-scrim" type="button" data-close-menu aria-label="Đóng menu"></button>
+  <div class="workspace">
+    <header th:replace="~{layout/pos :: header}"></header>
+    <main class="page stack" id="main-content" tabindex="-1" data-current-page="orders">
+      <div class="pagehead"><h1>Đơn hàng</h1></div>
+      <section class="card" aria-label="Bộ lọc đơn hàng">
+        <form method="get" th:action="@{/orders}" th:object="${filter}" class="formgrid">
+          <div class="field">
+            <label for="code">Mã đơn hàng</label>
+            <input type="search" th:field="*{code}" maxlength="30" placeholder="Nhập mã hoặc một phần mã đơn">
+            <p class="field-error" th:errors="*{code}"></p>
+          </div>
+          <div class="field">
+            <label for="cashierId">Thu ngân</label>
+            <select th:field="*{cashierId}">
+              <option value="">Tất cả thu ngân</option>
+              <option th:each="cashier : ${cashiers}" th:value="${cashier.id}" th:text="${cashier.label}"></option>
+            </select>
+            <p class="field-error" th:errors="*{cashierId}"></p>
+          </div>
+          <div class="field">
+            <label for="status">Trạng thái</label>
+            <select th:field="*{status}">
+              <option value="">Tất cả trạng thái</option>
+              <option value="DRAFT">Đang lập</option>
+              <option value="PENDING">Chờ xác nhận</option>
+              <option value="PAID">Đã thanh toán</option>
+              <option value="CANCELLED">Đã hủy</option>
+            </select>
+            <p class="field-error" th:errors="*{status}"></p>
+          </div>
+          <div class="field">
+            <label for="fromDate">Lập từ ngày</label>
+            <input type="date" th:field="*{fromDate}" min="1000-01-01" max="9999-12-31">
+            <p class="field-error" th:errors="*{fromDate}"></p>
+          </div>
+          <div class="field">
+            <label for="toDate">Lập đến hết ngày</label>
+            <input type="date" th:field="*{toDate}" min="1000-01-01" max="9999-12-31">
+            <p class="field-error" th:errors="*{toDate}"></p>
+          </div>
+          <p class="field-error" th:errors="*{global}"></p>
+          <div class="actions">
+            <button class="btn primary" type="submit">Áp dụng</button>
+            <a class="btn" th:href="@{/orders}">Xóa bộ lọc</a>
+          </div>
+        </form>
+      </section>
+      <section class="card table-card" th:if="${orders != null}" aria-label="Danh sách đơn hàng">
+        <div class="empty" th:if="${orders.isEmpty()}"><h2>Không có đơn hàng phù hợp</h2></div>
+        <div class="tablewrap" th:unless="${orders.isEmpty()}">
+          <table>
+            <thead><tr><th>Mã đơn</th><th>Ngày lập</th><th>Thu ngân</th><th>Ca</th><th>Trạng thái</th><th>Tổng tiền</th></tr></thead>
+            <tbody>
+              <tr th:each="order : ${orders}">
+                <td data-label="Mã đơn"><a class="cell-link" th:href="@{/orders/{id}(id=${order.id})}" th:text="${order.code}"></a></td>
+                <td data-label="Ngày lập" th:text="${@posTime.format(order.createdAt)}"></td>
+                <td data-label="Thu ngân" th:text="${order.cashier}"></td>
+                <td data-label="Ca" th:text="${order.shift}"></td>
+                <td data-label="Trạng thái"><span th:replace="~{pos/manager-orders :: orderStatus(${order.status})}"></span></td>
+                <td data-label="Tổng tiền" class="number" th:text="${#numbers.formatDecimal(order.total,1,'POINT',2,'COMMA')} + ' ₫'"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <nav class="actions tablefoot" th:if="${page > 0 or hasNext}" aria-label="Phân trang đơn hàng">
+          <a class="btn" th:if="${page > 0}" th:href="@{/orders(page=${page - 1},code=${filter.code},cashierId=${filter.cashierId},status=${filter.status},fromDate=${filter.fromDate},toDate=${filter.toDate})}">Trang trước</a>
+          <span th:text="'Trang ' + ${page + 1}"></span>
+          <a class="btn" th:if="${hasNext}" th:href="@{/orders(page=${page + 1},code=${filter.code},cashierId=${filter.cashierId},status=${filter.status},fromDate=${filter.fromDate},toDate=${filter.toDate})}">Trang sau</a>
+        </nav>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+<th:block th:remove="all"><th:block th:fragment="orderStatus(status)" th:switch="${status}">
+  <span th:case="'DRAFT'" class="badge neutral">Đang lập</span>
+  <span th:case="'PENDING'" class="badge warning">Chờ xác nhận</span>
+  <span th:case="'PAID'" class="badge success">Đã thanh toán</span>
+  <span th:case="'CANCELLED'" class="badge danger">Đã hủy</span>
+  <span th:case="*" class="badge neutral" th:text="${status}"></span>
+</th:block></th:block>
+</body>
+</html>

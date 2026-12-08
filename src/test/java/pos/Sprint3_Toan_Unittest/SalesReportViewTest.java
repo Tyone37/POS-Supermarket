@@ -103,13 +103,8 @@ class SalesReportViewTest {
     }
 
     @Test
-    void scrum56ManagerSeesRankedSnapshotsAndCanPageWithinTheSelectedPeriod() throws Exception {
-        var rows = List.of(new SalesReport.ProductRow(37L, "Gạo & đậu", new BigDecimal("3.500"),
-                new BigDecimal("23123.45")));
-        when(reports.summary(FROM, TO)).thenReturn(new SalesReport.Summary(totals(),
-                List.of(new SalesReport.ChartPoint(FROM, TO, new BigDecimal("90000.00"), 2, 100)),
-                new BigDecimal("90000.00"), false));
-        when(reports.products(FROM, TO, 1)).thenReturn(new SalesReport.ProductRanking(rows, 1, 26, true));
+    void scrum56ManagerSeesEscapedSnapshotsFractionalQuantityAndNetRevenue() throws Exception {
+        productReport();
 
         mvc.perform(period("/reports", "MANAGER").param("productPage", "1"))
                 .andExpect(status().isOk())
@@ -117,7 +112,24 @@ class SalesReportViewTest {
                 .andExpect(content().string(containsString("class=\"number\">26</td>")))
                 .andExpect(content().string(containsString("Gạo &amp; đậu")))
                 .andExpect(content().string(containsString("class=\"number\">3.5</td>")))
-                .andExpect(content().string(containsString("23.123,45 ₫")))
+                .andExpect(content().string(containsString("23.123,45 ₫")));
+    }
+
+    private void productReport() {
+        var rows = List.of(new SalesReport.ProductRow(37L, "Gạo & đậu", new BigDecimal("3.500"),
+                new BigDecimal("23123.45")));
+        when(reports.summary(FROM, TO)).thenReturn(new SalesReport.Summary(totals(),
+                List.of(new SalesReport.ChartPoint(FROM, TO, new BigDecimal("90000.00"), 2, 100)),
+                new BigDecimal("90000.00"), false));
+        when(reports.products(FROM, TO, 1)).thenReturn(new SalesReport.ProductRanking(rows, 1, 26, true));
+    }
+
+    @Test
+    void scrum56ProductPaginationPreservesTheSelectedPeriod() throws Exception {
+        productReport();
+
+        mvc.perform(period("/reports", "MANAGER").param("productPage", "1"))
+                .andExpect(status().isOk())
                 .andExpect(content().string(containsString(
                         "/reports?from=2026-12-08&amp;to=2026-12-09&amp;productPage=0#top-products")))
                 .andExpect(content().string(containsString(

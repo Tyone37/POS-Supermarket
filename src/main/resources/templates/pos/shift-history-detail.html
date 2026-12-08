@@ -37,7 +37,7 @@
         <p class="empty" th:if="${invoices.items.isEmpty()}">Ca chưa có hóa đơn hoàn tất.</p>
         <div class="tablewrap" th:unless="${invoices.items.isEmpty()}">
           <table><thead><tr><th>Mã hóa đơn</th><th>Giờ lập</th><th>Thu ngân</th><th>Thanh toán</th><th>Thành tiền sau giảm</th></tr></thead>
-            <tbody><tr th:each="i : ${invoices.items}"><td><a th:href="@{/invoices/{id}(id=${i.id})}" th:text="${i.invoiceNo}"></a></td><td th:text="${@posTime.format(i.issuedAt)}"></td><td th:text="${i.cashierName}"></td><td th:text="${i.method == 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'}"></td><td th:text="${#numbers.formatDecimal(i.totalAmount,1,'POINT',0,'COMMA')} + ' VNĐ'"></td></tr></tbody>
+            <tbody><tr th:each="i : ${invoices.items}"><td><a th:href="@{/invoices/{id}(id=${i.id})}" th:text="${i.invoiceNo}"></a></td><td th:text="${@posTime.format(i.issuedAt)}"></td><td th:text="${i.cashierName}"></td><td th:text="${i.method == 'EXCHANGE' ? 'Đổi hàng' : (i.method == 'CASH' ? 'Tiền mặt' : 'Chuyển khoản')}"></td><td th:text="${#numbers.formatDecimal(i.totalAmount,1,'POINT',0,'COMMA')} + ' VNĐ'"></td></tr></tbody>
           </table>
         </div>
         <nav class="actions" aria-label="Phân trang hóa đơn">

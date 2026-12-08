@@ -20,7 +20,7 @@
           </div>
           <div class="field">
             <label for="method">Phương thức thanh toán</label>
-            <select th:field="*{method}"><option value="">Tất cả phương thức</option><option value="CASH">Tiền mặt</option><option value="BANK_TRANSFER">Chuyển khoản</option></select>
+            <select th:field="*{method}"><option value="">Tất cả phương thức</option><option value="CASH">Tiền mặt</option><option value="BANK_TRANSFER">Chuyển khoản</option><option value="EXCHANGE">Đổi hàng</option></select>
             <p class="field-error" th:errors="*{method}"></p>
           </div>
           <div class="field">
@@ -41,7 +41,7 @@
               <td data-label="Mã hóa đơn"><a class="link" th:href="@{/invoices/{id}(id=${i.id})}" th:text="${i.invoiceNo}"></a></td>
               <td data-label="Giờ lập" th:text="${@posTime.format(i.issuedAt)}"></td>
               <td data-label="Thu ngân" th:text="${i.cashierName}"></td>
-              <td data-label="Phương thức" th:text="${i.method == 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'}"></td>
+              <td data-label="Phương thức" th:text="${i.method == 'EXCHANGE' ? 'Đổi hàng' : (i.method == 'CASH' ? 'Tiền mặt' : 'Chuyển khoản')}"></td>
               <td data-label="Trạng thái" th:text="${i.status == 'ISSUED' ? 'Đã phát hành' : 'Đã hủy'}"></td>
               <td data-label="Thành tiền sau giảm" th:text="${#numbers.formatDecimal(i.totalAmount,1,'POINT',0,'COMMA')} + ' VNĐ'"></td>
             </tr></tbody>

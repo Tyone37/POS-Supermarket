@@ -46,7 +46,9 @@ public class InvoicePrintService {
                 (String) invoice.get("cashier_name"), (String) invoice.get("method"), (String) invoice.get("status"),
                 (String) invoice.get("bank_reference"), money(invoice, "subtotal_amount"),
                 money(invoice, "discount_amount"), money(invoice, "total_amount"),
-                money(invoice, "amount_received"), money(invoice, "change_amount"), lines);
+                money(invoice, "amount_received"), money(invoice, "change_amount"), lines,
+                money(invoice, "exchange_credit"), (String) invoice.get("exchange_receipt_no"),
+                (String) invoice.get("exchange_source_invoice_no"));
     }
 
     private BigDecimal money(Map<String, Object> values, String key) {

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/pos :: head('Phiếu trả / đổi hàng')}"></head>
+<body class="pos-app">
+<a class="skip" href="#main-content">Đến nội dung chính</a>
+<div class="frame" th:classappend="${canCashier ? 'cashier-shell' : ''}">
+  <aside th:replace="~{layout/pos :: sidebar}"></aside>
+  <button class="nav-scrim" type="button" data-close-menu aria-label="Đóng menu"></button>
+  <div class="workspace">
+    <header th:replace="~{layout/pos :: header}"></header>
+    <main class="page narrow" tabindex="-1" id="main-content" data-current-page="returns"
+          th:with="receipt=${detail.receipt}, state=${detail.receipt.status.name()}, settlement=${detail.receipt.settlement}">
+      <div class="pagehead">
+        <div>
+          <h1 th:text="'Phiếu ' + ${receipt.number}"></h1>
+          <p><span class="badge" th:classappend="${state == 'COMPLETED' ? 'success' : 'neutral'}" th:text="${receipt.status.label()}"></span></p>
+        </div>
+        <a class="btn" th:if="${approvalView == true}" th:href="@{/returns/approvals}">Về danh sách duyệt</a>
+        <a class="btn" th:unless="${approvalView == true}" th:href="@{/returns}">Về trả / đổi hàng</a>
+      </div>
+      <div th:replace="~{layout/pos :: feedback}"></div>
+
+      <section class="card">
+        <h2>Thông tin phiếu</h2>
+        <dl class="spaced">
+          <dt>Hóa đơn gốc</dt><dd th:text="${receipt.invoiceNo}"></dd>
+          <dt>Thu ngân</dt><dd th:text="${receipt.cashierName}"></dd>
+          <dt>Phiên bản</dt><dd th:text="${receipt.version}"></dd>
+          <dt>Lý do</dt><dd th:text="${receipt.reason}"></dd>
+          <dt th:if="${receipt.managerName != null}">Quản lý đã duyệt phiên bản này</dt>
+          <dd th:if="${receipt.managerName != null}" th:text="${receipt.managerName}"></dd>
+          <dt th:if="${receipt.bankReference != null}">Mã giao dịch hoàn khoản</dt>
+          <dd th:if="${receipt.bankReference != null}" th:text="${receipt.bankReference}"></dd>
+          <dt th:if="${receipt.completedAt != null}">Thời gian hoàn tất</dt>
+          <dd th:if="${receipt.completedAt != null}" th:text="${@posTime.format(receipt.completedAt)}"></dd>
+          <dt th:if="${receipt.replacementInvoiceId != null}">Hóa đơn hàng đổi</dt>
+          <dd th:if="${receipt.replacementInvoiceId != null}">
+            <a class="cell-link" th:href="@{/invoices/{id}(id=${receipt.replacementInvoiceId})}">Xem hóa đơn mới</a>
+          </dd>
+        </dl>
+        <h3>Hàng trả</h3>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Sản phẩm</th><th>Số lượng</th><th>Giá trị trả (VNĐ)</th></tr></thead>
+            <tbody>
+              <tr th:each="line : ${detail.returned}">
+                <td th:text="${line.original.name} + ' · ' + ${line.original.code}"></td>
+                <td th:text="${line.quantity.stripTrailingZeros().toPlainString()} + ' ' + ${line.original.unit}"></td>
+                <td th:text="${#numbers.formatDecimal(line.amount,1,'POINT',2,'COMMA')}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <th:block th:unless="${detail.replacements.isEmpty()}">
+          <h3>Hàng đổi</h3>
+          <div class="tablewrap">
+            <table>
+              <thead><tr><th>Sản phẩm</th><th>Số lượng</th><th>Thành tiền (VNĐ)</th></tr></thead>
+              <tbody>
+                <tr th:each="line : ${detail.replacements}">
+                  <td th:text="${line.name} + ' · ' + ${line.code}"></td>
+                  <td th:text="${line.quantity.stripTrailingZeros().toPlainString()} + ' ' + ${line.unit}"></td>
+                  <td th:text="${#numbers.formatDecimal(line.amount,1,'POINT',2,'COMMA')}"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </th:block>
+      </section>
+
+      <section class="card">
+        <h2>Đối soát thanh toán</h2>
+        <dl class="spaced">
+          <dt>Giá trị hàng trả</dt><dd th:text="${#numbers.formatDecimal(receipt.returnAmount,1,'POINT',2,'COMMA')} + ' VNĐ'"></dd>
+          <dt>Giá trị hóa đơn mới</dt><dd th:text="${#numbers.formatDecimal(receipt.replacementTotal,1,'POINT',2,'COMMA')} + ' VNĐ'"></dd>
+          <dt>Giá trị hàng trả dùng để thanh toán hàng đổi</dt><dd th:text="${#numbers.formatDecimal(settlement.credit,1,'POINT',2,'COMMA')} + ' VNĐ'"></dd>
+          <dt>Khách trả thêm bằng tiền mặt</dt><dd th:text="${#numbers.formatDecimal(settlement.cashDue,1,'POINT',2,'COMMA')} + ' VNĐ'"></dd>
+          <dt>Hoàn khách bằng tiền mặt tại ca của phiếu</dt><dd th:text="${#numbers.formatDecimal(settlement.cashRefund,1,'POINT',2,'COMMA')} + ' VNĐ'"></dd>
+          <dt>Hoàn khách qua ngân hàng</dt><dd th:text="${#numbers.formatDecimal(settlement.bankRefund,1,'POINT',2,'COMMA')} + ' VNĐ'"></dd>
+        </dl>
+      </section>
+
+      <section class="card" th:if="${canManager and state == 'DRAFT'}">
+        <h2>Duyệt phiên bản phiếu</h2>
+        <p>Kiểm tra số lượng, tình trạng hàng và số tiền đối soát trước khi duyệt.</p>
+        <form th:action="@{/returns/approvals/{invoice}/{id}/approve(invoice=${receipt.invoiceId},id=${receipt.id})}" method="post">
+          <input type="hidden" name="version" th:value="${receipt.version}">
+          <button class="btn primary" type="submit">Duyệt phiên bản này</button>
+        </form>
+      </section>
+
+      <section class="card" th:if="${canManager and state == 'BANK_PENDING'}">
+        <h2>Xác nhận hoàn khoản</h2>
+        <div th:if="${detail.canConfirmBank}">
+          <p th:if="${detail.canInitiateBank}">Phiếu đã giữ số lượng trả và hàng đổi. Kiểm tra giao dịch gốc và lịch sử ngân hàng trước khi chuyển đúng số tiền hoàn.</p>
+          <p th:unless="${detail.canInitiateBank}">Đối chiếu lịch sử ngân hàng với quản lý đã duyệt. Có thể ghi nhận giao dịch đã chuyển hoặc gỡ giữ chỗ sau khi xác minh chưa chuyển.</p>
+          <p>Nếu gửi lại phiếu, dùng mã giao dịch đã thực hiện để xác nhận.</p>
+          <form class="formgrid" th:action="@{/returns/approvals/{invoice}/{id}/confirm-bank(invoice=${receipt.invoiceId},id=${receipt.id})}" method="post">
+            <input type="hidden" name="version" th:value="${receipt.version}">
+            <label class="field span2">Mã giao dịch hoàn khoản
+              <input name="bankReference" maxlength="100" autocomplete="off" required>
+            </label>
+            <label class="span2"><input type="checkbox" name="verified" value="true" required> Đã kiểm tra giao dịch chuyển hoàn trên ngân hàng</label>
+            <div class="span2 actions"><button class="btn primary" type="submit">Ghi nhận hoàn khoản</button></div>
+          </form>
+          <form class="formgrid" th:action="@{/returns/approvals/{invoice}/{id}/release-bank(invoice=${receipt.invoiceId},id=${receipt.id})}" method="post">
+            <input type="hidden" name="version" th:value="${receipt.version}">
+            <label class="span2"><input type="checkbox" name="verified" value="true" required> Đã xác minh giao dịch chuyển hoàn chưa thực hiện</label>
+            <div class="span2 actions"><button class="btn" type="submit">Gỡ giữ chỗ hoàn khoản</button></div>
+          </form>
+        </div>
+      </section>
+
+      <section class="card" th:if="${canCashier and (state == 'DRAFT' or state == 'APPROVED' or state == 'BANK_PENDING' or state == 'BANK_PAID')}">
+        <h2>Xử lý phiếu tại quầy</h2>
+        <p th:if="${state == 'DRAFT'}">Chờ quản lý duyệt, sau đó mở lại phiếu để tiếp tục.</p>
+        <p th:if="${state == 'BANK_PENDING'}">Quản lý đang xử lý hoàn khoản. Mở lại phiếu để kiểm tra kết quả.</p>
+        <p th:if="${state == 'BANK_PAID'}">Quản lý đã ghi nhận hoàn khoản. Hoàn tất phiếu để nhập lại hàng và xử lý phần còn lại tại quầy.</p>
+        <form class="formgrid" th:if="${state == 'APPROVED' or state == 'BANK_PAID'}"
+              th:action="@{/returns/{invoice}/{id}/complete(invoice=${receipt.invoiceId},id=${receipt.id})}" method="post">
+          <input type="hidden" name="version" th:value="${receipt.version}">
+          <label class="field span2" th:if="${settlement.cashDue.signum() > 0}">Tiền mặt đã nhận từ khách (VNĐ)
+            <input name="cashReceived" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+          </label>
+          <label class="span2" th:if="${settlement.cashDue.signum() > 0 or settlement.cashRefund.signum() > 0}">
+            <input name="verified" type="checkbox" value="true" required>
+            <span th:text="${settlement.cashDue.signum() > 0 ? 'Đã kiểm đếm đúng tiền khách trả thêm' : 'Sẽ giao đúng tiền mặt sau khi phiếu báo hoàn tất'}"></span>
+          </label>
+          <div class="span2 actions"><button class="btn primary" type="submit">Hoàn tất phiếu</button></div>
+        </form>
+        <div class="actions" th:if="${state == 'DRAFT' or state == 'APPROVED'}">
+          <a class="btn" th:href="@{/returns/{invoice}/{id}/edit(invoice=${receipt.invoiceId},id=${receipt.id})}">Chỉnh sửa phiếu</a>
+          <form th:action="@{/returns/{invoice}/{id}/cancel(invoice=${receipt.invoiceId},id=${receipt.id})}" method="post">
+            <input type="hidden" name="version" th:value="${receipt.version}">
+            <button class="btn danger" type="submit">Hủy phiếu</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+</body>
+</html>

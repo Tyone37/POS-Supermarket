@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/pos :: head('Trả / đổi hàng')}"></head>
+<body class="pos-app">
+<a class="skip" href="#main-content">Đến nội dung chính</a>
+<div class="frame" th:classappend="${canCashier ? 'cashier-shell' : ''}">
+  <aside th:replace="~{layout/pos :: sidebar}"></aside>
+  <button class="nav-scrim" type="button" data-close-menu aria-label="Đóng menu"></button>
+  <div class="workspace">
+    <header th:replace="~{layout/pos :: header}"></header>
+    <main class="page" tabindex="-1" id="main-content" data-current-page="returns">
+      <div class="pagehead">
+        <div>
+          <h1 th:text="${approvalView == true ? 'Duyệt trả / đổi hàng' : (editingId != null ? 'Chỉnh sửa phiếu trả / đổi' : 'Trả / đổi hàng')}"></h1>
+          <p th:if="${approvalView == true}">Xem phiên bản phiếu và xử lý các khoản hoàn đang chờ.</p>
+        </div>
+        <a th:if="${editingId != null}" class="btn" th:href="@{/returns/{invoice}/{id}(invoice=${lookup.invoice.id},id=${editingId})}">Về chi tiết phiếu</a>
+      </div>
+      <div th:replace="~{layout/pos :: feedback}"></div>
+
+      <form th:if="${canCashier and editingId == null}" th:action="@{/returns}" method="get" class="filters">
+        <div class="field">
+          <label for="invoiceNo">Mã hóa đơn gốc</label>
+          <input id="invoiceNo" name="invoiceNo" type="search" required maxlength="30" autocomplete="off" autofocus
+                 placeholder="Quét hoặc nhập mã hóa đơn" th:value="${invoiceNo}">
+        </div>
+        <button class="btn primary" type="submit">Tra cứu</button>
+      </form>
+
+      <form th:if="${lookup != null}" th:action="@{${draftAction}}" method="post" class="card formgrid">
+        <input type="hidden" name="requestKey" th:value="${draft.requestKey}">
+        <input type="hidden" name="invoiceNo" th:value="${lookup.invoice.number}">
+        <input th:if="${draft.version != null}" type="hidden" name="version" th:value="${draft.version}">
+        <div class="span2">
+          <h2 th:text="'Hóa đơn ' + ${lookup.invoice.number}"></h2>
+          <p class="muted" th:text="${@posTime.format(lookup.invoice.issuedAt)}"></p>
+        </div>
+        <div class="tablewrap span2">
+          <table>
+            <thead><tr><th>Sản phẩm</th><th>Đã mua</th><th>Có thể trả</th><th>Tiền hàng đã trả khi mua (VNĐ)</th>
+              <th>Số lượng trả</th><th>Đủ điều kiện bán lại</th><th>Bao bì nguyên vẹn</th><th>Còn hạn</th></tr></thead>
+            <tbody>
+              <tr th:each="line,row : ${lookup.lines}" th:with="entered=${lineInputs.get(line.original.id)}">
+                <td><strong th:text="${line.original.name}"></strong><small class="muted" th:text="' · ' + ${line.original.code}"></small></td>
+                <td th:text="${line.original.quantity.stripTrailingZeros().toPlainString()} + ' ' + ${line.original.unit}"></td>
+                <td th:text="${line.remaining.stripTrailingZeros().toPlainString()}"></td>
+                <td th:text="${#numbers.formatDecimal(line.original.netAmount,1,'POINT',2,'COMMA')}"></td>
+                <td>
+                  <input type="hidden" th:name="|lines[${row.index}].orderItemId|" th:value="${line.original.id}">
+                  <input type="number" min="0" step="any" inputmode="decimal"
+                         th:attr="aria-label=|Số lượng trả: ${line.original.name}|"
+                         th:name="|lines[${row.index}].quantity|" th:max="${line.remaining}"
+                         th:value="${entered?.quantity}" th:disabled="${line.remaining.signum() <= 0}">
+                </td>
+                <td><input type="checkbox" value="true" th:name="|lines[${row.index}].resale|"
+                           th:attr="aria-label=|Đủ điều kiện bán lại: ${line.original.name}|"
+                           th:checked="${entered?.resale}" th:disabled="${line.remaining.signum() <= 0}"></td>
+                <td><input type="checkbox" value="true" th:name="|lines[${row.index}].sealed|"
+                           th:attr="aria-label=|Bao bì nguyên vẹn: ${line.original.name}|"
+                           th:checked="${entered?.sealed}" th:disabled="${line.remaining.signum() <= 0}"></td>
+                <td><input type="checkbox" value="true" th:name="|lines[${row.index}].unexpired|"
+                           th:attr="aria-label=|Còn hạn sử dụng: ${line.original.name}|"
+                           th:checked="${entered?.unexpired}" th:disabled="${line.remaining.signum() <= 0}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="field span2">
+          <label for="returnReason">Lý do trả / đổi</label>
+          <textarea id="returnReason" name="reason" maxlength="255" required th:text="${draft.reason}"></textarea>
+        </div>
+        <div class="span2">
+          <h3>Hàng đổi</h3>
+          <p class="muted">Để trống nếu chỉ trả hàng. Hàng đổi áp dụng giá niêm yết tại lúc lập phiếu.</p>
+          <div data-return-replacements>
+            <div class="formgrid" th:each="line,row : ${replacementInputs}">
+              <label class="field">Mã sản phẩm hoặc mã vạch
+                <input th:name="|replacements[${row.index}].code|" maxlength="50" th:value="${line.code}">
+              </label>
+              <label class="field">Số lượng đổi
+                <input th:name="|replacements[${row.index}].quantity|" type="number" step="any" min="0" th:value="${line.quantity}">
+              </label>
+            </div>
+          </div>
+          <template data-return-replacement-template>
+            <div class="formgrid">
+              <label class="field">Mã sản phẩm hoặc mã vạch <input data-replacement-field="code" maxlength="50"></label>
+              <label class="field">Số lượng đổi <input data-replacement-field="quantity" type="number" step="any" min="0"></label>
+            </div>
+          </template>
+          <button type="button" class="btn" data-return-add-replacement hidden>Thêm hàng đổi</button>
+        </div>
+        <div class="span2 actions">
+          <button class="btn primary" type="submit">Gửi quản lý duyệt</button>
+        </div>
+      </form>
+
+      <section th:if="${receipts != null}" class="card table-card">
+        <div class="cardhead"><h2 th:text="${approvalView == true ? 'Phiếu cần xử lý' : 'Phiếu gần đây của tôi'}"></h2></div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Mã phiếu</th><th>Hóa đơn gốc</th><th th:if="${approvalView == true}">Thu ngân</th>
+              <th>Giá trị trả (VNĐ)</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              <tr th:each="receipt : ${receipts}">
+                <td>
+                  <a class="cell-link" th:if="${approvalView == true}" th:href="@{/returns/approvals/{invoice}/{id}(invoice=${receipt.invoiceId},id=${receipt.id})}" th:text="${receipt.number}"></a>
+                  <a class="cell-link" th:unless="${approvalView == true}" th:href="@{/returns/{invoice}/{id}(invoice=${receipt.invoiceId},id=${receipt.id})}" th:text="${receipt.number}"></a>
+                </td>
+                <td th:text="${receipt.invoiceNo}"></td>
+                <td th:if="${approvalView == true}" th:text="${receipt.cashierName}"></td>
+                <td th:text="${#numbers.formatDecimal(receipt.returnAmount,1,'POINT',2,'COMMA')}"></td>
+                <td><span class="badge" th:classappend="${receipt.status.name() == 'COMPLETED' ? 'success' : 'neutral'}"
+                          th:text="${receipt.status.label()}"></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted" th:if="${receipts.isEmpty()}">Chưa có phiếu cần hiển thị.</p>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+</body>
+</html>

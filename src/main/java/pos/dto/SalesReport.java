@@ -16,7 +16,10 @@ public final class SalesReport {
 
     public record ChartPoint(LocalDate from, LocalDate to, BigDecimal revenue, long invoiceCount, int height) {}
 
-    public record Summary(Totals totals, List<ChartPoint> points, BigDecimal peak, boolean grouped) {}
+    public record DailyBreakdown(List<DailySales> rows, int page, int pageCount) {}
+
+    public record Summary(Totals totals, List<ChartPoint> points, BigDecimal peak, boolean grouped,
+                          DailyBreakdown daily) {}
 
     public record InvoiceRow(Long id, String invoiceNo, Timestamp issuedAt, String cashierName,
                              String shiftNo, BigDecimal totalAmount) {}

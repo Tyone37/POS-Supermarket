@@ -31,6 +31,7 @@ import pos.service.SalesReportService;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -69,21 +70,26 @@ class SalesReportViewTest {
 
     @Test
     void scrum53EmptyPeriodDisplaysZerosAndAnEmptyState() throws Exception {
-        when(reports.summary(FROM, FROM)).thenReturn(new SalesReport.Summary(
-                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false));
+        var daily = new SalesReport.DailyBreakdown(List.of(new SalesReport.DailySales(FROM, BigDecimal.ZERO, 0)), 0, 1);
+        when(reports.summary(FROM, FROM, 0)).thenReturn(new SalesReport.Summary(
+                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false, daily));
 
         mvc.perform(request("/reports", "MANAGER").param("from", FROM.toString()).param("to", FROM.toString()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Không có hóa đơn hoàn tất trong kỳ")))
-                .andExpect(content().string(containsString("id=\"report-count\">0")));
+                .andExpect(content().string(containsString("id=\"report-count\">0")))
+                .andExpect(content().string(stringContainsInOrder("id=\"daily-revenue\"",
+                        "<time datetime=\"2026-12-08\">08/12/2026</time>", ">0,00 ₫</td>")));
     }
 
     @Test
     void scrum54And55DisplayAllThreeMetricsAndPreserveThePeriod() throws Exception {
-        when(reports.summary(FROM, TO)).thenReturn(new SalesReport.Summary(totals(),
+        var daily = new SalesReport.DailyBreakdown(List.of(new SalesReport.DailySales(FROM, BigDecimal.ZERO, 0),
+                new SalesReport.DailySales(TO, new BigDecimal("90000.00"), 2)), 0, 1);
+        when(reports.summary(FROM, TO, 0)).thenReturn(new SalesReport.Summary(totals(),
                 List.of(new SalesReport.ChartPoint(FROM, FROM, BigDecimal.ZERO, 0, 0),
                         new SalesReport.ChartPoint(TO, TO, new BigDecimal("90000.00"), 2, 100)),
-                new BigDecimal("90000.00"), false));
+                new BigDecimal("90000.00"), false, daily));
 
         mvc.perform(period("/reports", "MANAGER"))
                 .andExpect(status().isOk())
@@ -97,6 +103,29 @@ class SalesReportViewTest {
                 .andExpect(content().string(containsString("data-invoices-url=\"/reports/invoices?from=2026-12-09&amp;to=2026-12-09\"")))
                 .andExpect(content().string(containsString("--bar-height: 100%")))
                 .andExpect(content().string(containsString("/js/revenue-chart.js")));
+    }
+
+    @Test
+    void scrum57ShowsTheRequestedDailyPageWithWholePeriodTotals() throws Exception {
+        var end = FROM.plusDays(51);
+        var firstOnPage = FROM.plusDays(25);
+        var daily = new SalesReport.DailyBreakdown(List.of(
+                new SalesReport.DailySales(firstOnPage, BigDecimal.ZERO, 0),
+                new SalesReport.DailySales(firstOnPage.plusDays(1), new BigDecimal("5000.50"), 1)), 1, 3);
+        when(reports.summary(FROM, end, 1)).thenReturn(new SalesReport.Summary(totals(),
+                List.of(new SalesReport.ChartPoint(FROM, end, new BigDecimal("90000.00"), 2, 100)),
+                new BigDecimal("90000.00"), true, daily));
+
+        mvc.perform(request("/reports", "MANAGER").param("from", FROM.toString())
+                        .param("to", end.toString()).param("dailyPage", "1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"report-revenue\">90.000,00")))
+                .andExpect(content().string(stringContainsInOrder("id=\"daily-revenue\"",
+                        "<time datetime=\"2027-01-02\">02/01/2027</time>", ">0,00 ₫</td>",
+                        "<time datetime=\"2027-01-03\">03/01/2027</time>", ">5.000,50 ₫</td>")))
+                .andExpect(content().string(containsString("Trang 2 / 3")))
+                .andExpect(content().string(containsString("to=2027-01-28&amp;dailyPage=0#daily-revenue")))
+                .andExpect(content().string(containsString("to=2027-01-28&amp;dailyPage=2#daily-revenue")));
     }
 
     @Test

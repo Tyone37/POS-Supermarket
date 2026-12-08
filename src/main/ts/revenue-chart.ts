@@ -3,7 +3,7 @@ if (chart) {
   const points = Array.from(chart.querySelectorAll<HTMLButtonElement>("button[data-period]"));
   const period = chart.querySelector("[data-revenue-period]");
   const amount = chart.querySelector("[data-revenue-value]");
-  const count = chart.querySelector("[data-revenue-count]");
+  const invoiceLink = chart.querySelector<HTMLAnchorElement>("[data-revenue-count]");
 
   points.forEach((point) => {
     point.addEventListener("click", () => {
@@ -11,7 +11,10 @@ if (chart) {
       point.setAttribute("aria-pressed", "true");
       if (period) period.textContent = point.dataset.period ?? "";
       if (amount) amount.textContent = point.dataset.amount ?? "";
-      if (count) count.textContent = point.dataset.count ?? "";
+      if (invoiceLink && point.dataset.invoicesUrl) {
+        invoiceLink.textContent = point.dataset.count ?? "";
+        invoiceLink.href = point.dataset.invoicesUrl;
+      }
     });
   });
 }

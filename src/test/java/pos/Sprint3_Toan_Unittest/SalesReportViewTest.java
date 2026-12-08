@@ -93,6 +93,8 @@ class SalesReportViewTest {
                 .andExpect(content().string(containsString("/reports/invoices?from=2026-12-08&amp;to=2026-12-09")))
                 .andExpect(content().string(containsString("Doanh thu theo ngày")))
                 .andExpect(content().string(containsString("data-period=\"08/12/2026\"")))
+                .andExpect(content().string(containsString("href=\"/reports/invoices?from=2026-12-08&amp;to=2026-12-08\">0 hóa đơn</a>")))
+                .andExpect(content().string(containsString("data-invoices-url=\"/reports/invoices?from=2026-12-09&amp;to=2026-12-09\"")))
                 .andExpect(content().string(containsString("--bar-height: 100%")))
                 .andExpect(content().string(containsString("/js/revenue-chart.js")));
     }

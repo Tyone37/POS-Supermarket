@@ -58,7 +58,9 @@
             <strong data-revenue-period th:text="${#temporals.format(first.from, 'dd/MM/yyyy') +
                 (first.from == first.to ? '' : ' – ' + #temporals.format(first.to, 'dd/MM/yyyy'))}"></strong>
             <span class="number" data-revenue-value th:text="${#numbers.formatDecimal(first.revenue,1,'POINT',2,'COMMA')} + ' ₫'"></span>
-            <span class="muted" data-revenue-count th:text="${first.invoiceCount} + ' hóa đơn'"></span>
+            <a class="link" data-revenue-count
+               th:href="@{/reports/invoices(from=${first.from},to=${first.to})}"
+               th:text="${first.invoiceCount} + ' hóa đơn'"></a>
           </div>
           <div class="revenue-chart-plot">
             <div class="revenue-chart-axis" aria-hidden="true">
@@ -73,6 +75,7 @@
                             amount=${#numbers.formatDecimal(point.revenue,1,'POINT',2,'COMMA')} + ' ₫',
                             count=${point.invoiceCount} + ' hóa đơn'"
                         th:attr="data-period=${period},data-amount=${amount},data-count=${count},
+                                 data-invoices-url=@{/reports/invoices(from=${point.from},to=${point.to})},
                                  aria-pressed=${state.first},aria-label=${period + ': ' + amount + ', ' + count},
                                  title=${period + ': ' + amount + ', ' + count}">
                   <span class="revenue-chart-track" aria-hidden="true">

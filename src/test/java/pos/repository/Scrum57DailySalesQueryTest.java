@@ -8,6 +8,15 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterAll;
+import org.hibernate.SessionFactory;
+import org.hibernate.cfg.Configuration;
+import org.hibernate.dialect.MySQLDialect;
+import pos.entity.InvoiceEntity;
+import pos.entity.OrderEntity;
+import pos.entity.PaymentEntity;
+import pos.entity.ShiftEntity;
 import org.mockito.ArgumentCaptor;
 import pos.dto.SalesReport;
 
@@ -20,6 +29,24 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class Scrum57DailySalesQueryTest {
+    private static SessionFactory sessions;
+
+    @BeforeAll
+    static void configureHibernateWithoutJdbc() {
+        sessions = new Configuration()
+                .setProperty("hibernate.dialect", MySQLDialect.class.getName())
+                .setProperty("hibernate.boot.allow_jdbc_metadata_access", "false")
+                .setProperty("hibernate.hbm2ddl.auto", "none")
+                .addAnnotatedClass(InvoiceEntity.class).addAnnotatedClass(OrderEntity.class)
+                .addAnnotatedClass(PaymentEntity.class).addAnnotatedClass(ShiftEntity.class)
+                .buildSessionFactory();
+    }
+
+    @AfterAll
+    static void closeHibernate() {
+        if (sessions != null) sessions.close();
+    }
+
     @Test
     void groupsCompletedInvoiceTotalsByVietnamDateWithinTheSelectedBoundaries() {
         var manager = mock(EntityManager.class);
@@ -35,6 +62,9 @@ class Scrum57DailySalesQueryTest {
 
         var jpql = ArgumentCaptor.forClass(String.class);
         verify(manager).createQuery(jpql.capture(), eq(SalesReport.DailySales.class));
+        try (var session = sessions.openSession()) {
+            session.createQuery(jpql.getValue(), SalesReport.DailySales.class);
+        }
         var day = "cast(timestampadd(hour, 7, i.issuedAt) as LocalDate)";
         assertThat(jpql.getValue()).contains("sum(i.totalAmount)", "count(i.id)", "i.status = 'ISSUED'",
                 "o.status = 'PAID'", "p.status = 'SUCCESS'", "i.issuedAt >= :start", "i.issuedAt < :end",

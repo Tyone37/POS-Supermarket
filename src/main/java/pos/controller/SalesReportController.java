@@ -21,6 +21,17 @@ public class SalesReportController {
     @GetMapping("/reports")
     public String summary(@RequestParam(required = false) String from, @RequestParam(required = false) String to,
                           Model model, HttpServletResponse response) {
+        return show(from, to, false, 0, model, response);
+    }
+
+    @GetMapping("/reports/invoices")
+    public String invoices(@RequestParam(required = false) String from, @RequestParam(required = false) String to,
+                           @RequestParam(defaultValue = "0") int page, Model model, HttpServletResponse response) {
+        return show(from, to, true, page, model, response);
+    }
+
+    private String show(String from, String to, boolean reconcile, int page, Model model,
+                        HttpServletResponse response) {
         if (from == null && to == null) {
             from = LocalDate.now(PosTime.BUSINESS_ZONE).toString();
             to = from;
@@ -28,6 +39,7 @@ public class SalesReportController {
         model.addAttribute("canCashier", false);
         model.addAttribute("canManager", true);
         model.addAttribute("canAdmin", false);
+        model.addAttribute("reconcile", reconcile);
         model.addAttribute("from", from);
         model.addAttribute("to", to);
         try {
@@ -36,7 +48,13 @@ public class SalesReportController {
             if (start.isAfter(end)) {
                 return invalid(model, response, "Ngày bắt đầu phải bằng hoặc trước ngày kết thúc.");
             }
-            model.addAttribute("totals", reports.totals(start, end));
+            if (reconcile) {
+                var result = reports.reconcile(start, end, page);
+                model.addAttribute("reconciliation", result);
+                model.addAttribute("totals", result.totals());
+            } else {
+                model.addAttribute("totals", reports.totals(start, end));
+            }
         } catch (DateTimeParseException exception) {
             return invalid(model, response, "Vui lòng nhập đủ hai ngày hợp lệ.");
         }

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout/pos :: head('Báo cáo doanh thu')}"></head>
+<head th:replace="~{layout/pos :: head(${reconcile ? 'Hóa đơn nguồn' : 'Báo cáo doanh thu'})}"></head>
 <body class="pos-app">
 <a class="skip" href="#main-content">Đến nội dung chính</a>
 <div class="frame">
@@ -10,11 +10,14 @@
     <header th:replace="~{layout/pos :: header}"></header>
     <main class="page stack" id="main-content" tabindex="-1" data-current-page="reports">
       <div class="pagehead">
-        <h1>Báo cáo doanh thu</h1>
+        <h1 th:text="${reconcile ? 'Hóa đơn nguồn' : 'Báo cáo doanh thu'}"></h1>
+        <a class="btn" th:if="${reconcile}" th:href="@{/reports(from=${from},to=${to})}">Về báo cáo</a>
+        <a class="btn" th:if="${!reconcile and totals != null}"
+           th:href="@{/reports/invoices(from=${from},to=${to})}">Đối chiếu hóa đơn</a>
       </div>
       <div th:replace="~{layout/pos :: feedback}"></div>
       <section class="card" aria-label="Kỳ báo cáo">
-        <form method="get" th:action="@{/reports}" class="filters report-filters">
+        <form method="get" th:action="${reconcile} ? @{/reports/invoices} : @{/reports}" class="filters report-filters">
           <div class="field">
             <label for="report-from">Từ ngày</label>
             <input id="report-from" name="from" type="date" th:value="${from}" max="9999-12-31" required>
@@ -45,6 +48,29 @@
         </section>
         <section class="card empty" th:if="${totals.invoiceCount == 0}">
           <h2>Không có hóa đơn hoàn tất trong kỳ</h2>
+        </section>
+        <section class="card table-card" th:if="${reconcile and totals.invoiceCount > 0}" aria-label="Danh sách đối chiếu">
+          <div class="tablewrap">
+            <table>
+              <thead><tr><th scope="col">Mã hóa đơn</th><th scope="col">Thời gian</th><th scope="col">Thu ngân</th><th scope="col">Ca</th><th scope="col">Tổng tiền</th></tr></thead>
+              <tbody>
+                <tr th:each="row : ${reconciliation.invoices}">
+                  <td data-label="Mã hóa đơn"><a class="cell-link" th:href="@{/invoices/{id}(id=${row.id})}" th:text="${row.invoiceNo}"></a></td>
+                  <td data-label="Thời gian" th:text="${@posTime.format(row.issuedAt)}"></td>
+                  <td data-label="Thu ngân" th:text="${row.cashierName}"></td>
+                  <td data-label="Ca" th:text="${row.shiftNo}"></td>
+                  <td data-label="Tổng tiền" class="number" th:text="${#numbers.formatDecimal(row.totalAmount,1,'POINT',2,'COMMA')} + ' ₫'"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="tablefoot" aria-label="Phân trang hóa đơn">
+            <a class="btn" th:if="${reconciliation.page > 0}"
+               th:href="@{/reports/invoices(from=${from},to=${to},page=${reconciliation.page - 1})}">Trang trước</a>
+            <span th:text="'Trang ' + ${reconciliation.page + 1}"></span>
+            <a class="btn" th:if="${reconciliation.hasNext}"
+               th:href="@{/reports/invoices(from=${from},to=${to},page=${reconciliation.page + 1})}">Trang sau</a>
+          </nav>
         </section>
       </th:block>
     </main>

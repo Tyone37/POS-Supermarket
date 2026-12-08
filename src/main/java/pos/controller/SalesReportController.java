@@ -20,8 +20,8 @@ public class SalesReportController {
 
     @GetMapping("/reports")
     public String summary(@RequestParam(required = false) String from, @RequestParam(required = false) String to,
-                          Model model, HttpServletResponse response) {
-        return show(from, to, false, 0, model, response);
+                          @RequestParam(defaultValue = "0") int productPage, Model model, HttpServletResponse response) {
+        return show(from, to, false, productPage, model, response);
     }
 
     @GetMapping("/reports/invoices")
@@ -56,6 +56,7 @@ public class SalesReportController {
                 var summary = reports.summary(start, end);
                 model.addAttribute("totals", summary.totals());
                 model.addAttribute("summary", summary);
+                model.addAttribute("products", reports.products(start, end, page));
             }
         } catch (DateTimeParseException exception) {
             return invalid(model, response, "Vui lòng nhập đủ hai ngày hợp lệ.");

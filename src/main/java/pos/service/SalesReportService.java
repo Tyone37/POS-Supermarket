@@ -68,11 +68,26 @@ public class SalesReportService {
         var period = period(from, to);
         var aggregate = reports.aggregate(period);
         long lastPage = Math.max(0, aggregate.invoiceCount() - 1) / PAGE_SIZE;
-        int page = (int) Math.min(Math.max(0, requestedPage),
-                Math.min(lastPage, Integer.MAX_VALUE / PAGE_SIZE));
+        int page = pageIndex(requestedPage, lastPage);
         List<SalesReport.InvoiceRow> invoices = aggregate.invoiceCount() == 0 ? List.of()
                 : reports.invoices(period, page * PAGE_SIZE, PAGE_SIZE);
         return new SalesReport.Reconciliation(totals(aggregate), invoices, page, page < lastPage);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public SalesReport.ProductRanking products(LocalDate from, LocalDate to, int requestedPage) {
+        var period = period(from, to);
+        long productCount = reports.countProducts(period);
+        long lastPage = Math.max(0, productCount - 1) / PAGE_SIZE;
+        int page = pageIndex(requestedPage, lastPage);
+        int offset = page * PAGE_SIZE;
+        List<SalesReport.ProductRow> rows = productCount == 0 ? List.of()
+                : reports.topProducts(period, offset, PAGE_SIZE);
+        return new SalesReport.ProductRanking(rows, page, (long) offset + 1, page < lastPage);
+    }
+
+    private int pageIndex(int requestedPage, long lastPage) {
+        return (int) Math.min(Math.max(0, requestedPage), Math.min(lastPage, Integer.MAX_VALUE / PAGE_SIZE));
     }
 
     private SalesReport.Period period(LocalDate from, LocalDate to) {

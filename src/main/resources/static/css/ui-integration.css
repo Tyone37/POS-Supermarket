@@ -162,3 +162,21 @@ button:disabled { cursor:not-allowed; }
   margin:0;
   padding:0;
 }
+
+.revenue-chart { min-width:0; }
+.revenue-chart-selection { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; margin-bottom:14px; }
+.revenue-chart-plot { display:flex; gap:12px; min-width:0; }
+.revenue-chart-axis { flex:none; display:flex; flex-direction:column; justify-content:space-between; height:168px; color:var(--muted); font-size:11px; text-align:right; white-space:nowrap; }
+.revenue-chart-scroll { flex:1; min-width:0; overflow-x:auto; padding:4px 4px 6px; }
+.revenue-chart-bars { display:flex; gap:8px; min-width:min-content; background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 55px) 0 0/100% 166px no-repeat; }
+.revenue-chart-point { flex:1 0 36px; display:grid; grid-template-rows:166px auto; justify-items:center; gap:7px; background:none; border:0; padding:0 3px; cursor:pointer; color:var(--muted); font-size:11px; }
+.revenue-chart-point:focus-visible { outline:2px solid var(--primary); outline-offset:2px; border-radius:4px; }
+.revenue-chart-track { width:100%; display:flex; align-items:end; justify-content:center; }
+.revenue-chart-bar { width:min(100%, 42px); height:max(2px,var(--bar-height)); border-radius:5px 5px 0 0; background:var(--primary); opacity:.58; }
+.revenue-chart-point:hover .revenue-chart-bar,
+.revenue-chart-point[aria-pressed=true] .revenue-chart-bar { opacity:1; }
+.revenue-chart-point[aria-pressed=true] { color:var(--primary); font-weight:700; }
+@media (max-width:600px) {
+  .revenue-chart-plot { gap:6px; }
+  .revenue-chart-axis { max-width:78px; white-space:normal; overflow-wrap:anywhere; }
+}

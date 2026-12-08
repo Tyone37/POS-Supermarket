@@ -2,6 +2,8 @@ package pos.dto;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.util.List;
 
 public final class SalesReport {
     private SalesReport() {}
@@ -10,4 +12,14 @@ public final class SalesReport {
 
     public record Totals(BigDecimal revenue, long invoiceCount, BigDecimal averageInvoiceValue) {}
 
+    public record DailySales(LocalDate day, BigDecimal revenue, long invoiceCount) {}
+
+    public record ChartPoint(LocalDate from, LocalDate to, BigDecimal revenue, long invoiceCount, int height) {}
+
+    public record Summary(Totals totals, List<ChartPoint> points, BigDecimal peak, boolean grouped) {}
+
+    public record InvoiceRow(Long id, String invoiceNo, Timestamp issuedAt, String cashierName,
+                             String shiftNo, BigDecimal totalAmount) {}
+
+    public record Reconciliation(Totals totals, List<InvoiceRow> invoices, int page, boolean hasNext) {}
 }

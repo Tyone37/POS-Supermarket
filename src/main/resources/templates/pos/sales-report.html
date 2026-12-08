@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{layout/pos :: head('Báo cáo doanh thu')}"></head>
+<head th:replace="~{layout/pos :: head(${reconcile ? 'Hóa đơn nguồn' : 'Báo cáo doanh thu'})}"></head>
 <body class="pos-app">
 <a class="skip" href="#main-content">Đến nội dung chính</a>
 <div class="frame">
@@ -10,11 +10,14 @@
     <header th:replace="~{layout/pos :: header}"></header>
     <main class="page stack" id="main-content" tabindex="-1" data-current-page="reports">
       <div class="pagehead">
-        <h1>Báo cáo doanh thu</h1>
+        <h1 th:text="${reconcile ? 'Hóa đơn nguồn' : 'Báo cáo doanh thu'}"></h1>
+        <a class="btn" th:if="${reconcile}" th:href="@{/reports(from=${from},to=${to})}">Về báo cáo</a>
+        <a class="btn" th:if="${!reconcile and totals != null}"
+           th:href="@{/reports/invoices(from=${from},to=${to})}">Đối chiếu hóa đơn</a>
       </div>
       <div th:replace="~{layout/pos :: feedback}"></div>
       <section class="card" aria-label="Kỳ báo cáo">
-        <form method="get" th:action="@{/reports}" class="filters report-filters">
+        <form method="get" th:action="${reconcile} ? @{/reports/invoices} : @{/reports}" class="filters report-filters">
           <div class="field">
             <label for="report-from">Từ ngày</label>
             <input id="report-from" name="from" type="date" th:value="${from}" max="9999-12-31" required>
@@ -43,13 +46,78 @@
             <p class="value number" id="report-average" th:text="${#numbers.formatDecimal(totals.averageInvoiceValue,1,'POINT',2,'COMMA')} + ' ₫'"></p>
           </article>
         </section>
+        <section class="card revenue-chart" aria-labelledby="revenue-chart-title"
+                 th:if="${summary != null and totals.invoiceCount > 0}" data-revenue-chart>
+          <div class="cardhead">
+            <div>
+              <h2 id="revenue-chart-title" th:text="${summary.grouped ? 'Doanh thu theo nhóm ngày' : 'Doanh thu theo ngày'}"></h2>
+              <p>Giờ Việt Nam · Chọn một cột để xem doanh thu và số hóa đơn.</p>
+            </div>
+          </div>
+          <div class="revenue-chart-selection" aria-live="polite" th:with="first=${summary.points[0]}">
+            <strong data-revenue-period th:text="${#temporals.format(first.from, 'dd/MM/yyyy') +
+                (first.from == first.to ? '' : ' – ' + #temporals.format(first.to, 'dd/MM/yyyy'))}"></strong>
+            <span class="number" data-revenue-value th:text="${#numbers.formatDecimal(first.revenue,1,'POINT',2,'COMMA')} + ' ₫'"></span>
+            <a class="link" data-revenue-count
+               th:href="@{/reports/invoices(from=${first.from},to=${first.to})}"
+               th:text="${first.invoiceCount} + ' hóa đơn'"></a>
+          </div>
+          <div class="revenue-chart-plot">
+            <div class="revenue-chart-axis" aria-hidden="true">
+              <span th:text="${#numbers.formatDecimal(summary.peak,1,'POINT',2,'COMMA')} + ' ₫'"></span>
+              <span>0 ₫</span>
+            </div>
+            <div class="revenue-chart-scroll">
+              <div class="revenue-chart-bars">
+                <button class="revenue-chart-point" type="button" th:each="point, state : ${summary.points}"
+                        th:with="period=${#temporals.format(point.from, 'dd/MM/yyyy') +
+                            (point.from == point.to ? '' : ' – ' + #temporals.format(point.to, 'dd/MM/yyyy'))},
+                            amount=${#numbers.formatDecimal(point.revenue,1,'POINT',2,'COMMA')} + ' ₫',
+                            count=${point.invoiceCount} + ' hóa đơn'"
+                        th:attr="data-period=${period},data-amount=${amount},data-count=${count},
+                                 data-invoices-url=@{/reports/invoices(from=${point.from},to=${point.to})},
+                                 aria-pressed=${state.first},aria-label=${period + ': ' + amount + ', ' + count},
+                                 title=${period + ': ' + amount + ', ' + count}">
+                  <span class="revenue-chart-track" aria-hidden="true">
+                    <span class="revenue-chart-bar" th:style="'--bar-height: ' + ${point.height} + '%'"></span>
+                  </span>
+                  <span aria-hidden="true" th:text="${#temporals.format(point.from, 'dd/MM')}"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
         <section class="card empty" th:if="${totals.invoiceCount == 0}">
           <h2>Không có hóa đơn hoàn tất trong kỳ</h2>
+        </section>
+        <section class="card table-card" th:if="${reconcile and totals.invoiceCount > 0}" aria-label="Danh sách đối chiếu">
+          <div class="tablewrap">
+            <table>
+              <thead><tr><th scope="col">Mã hóa đơn</th><th scope="col">Thời gian</th><th scope="col">Thu ngân</th><th scope="col">Ca</th><th scope="col">Tổng tiền</th></tr></thead>
+              <tbody>
+                <tr th:each="row : ${reconciliation.invoices}">
+                  <td data-label="Mã hóa đơn"><a class="cell-link" th:href="@{/invoices/{id}(id=${row.id})}" th:text="${row.invoiceNo}"></a></td>
+                  <td data-label="Thời gian" th:text="${@posTime.format(row.issuedAt)}"></td>
+                  <td data-label="Thu ngân" th:text="${row.cashierName}"></td>
+                  <td data-label="Ca" th:text="${row.shiftNo}"></td>
+                  <td data-label="Tổng tiền" class="number" th:text="${#numbers.formatDecimal(row.totalAmount,1,'POINT',2,'COMMA')} + ' ₫'"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="tablefoot" aria-label="Phân trang hóa đơn">
+            <a class="btn" th:if="${reconciliation.page > 0}"
+               th:href="@{/reports/invoices(from=${from},to=${to},page=${reconciliation.page - 1})}">Trang trước</a>
+            <span th:text="'Trang ' + ${reconciliation.page + 1}"></span>
+            <a class="btn" th:if="${reconciliation.hasNext}"
+               th:href="@{/reports/invoices(from=${from},to=${to},page=${reconciliation.page + 1})}">Trang sau</a>
+          </nav>
         </section>
       </th:block>
     </main>
   </div>
 </div>
 <th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+<script type="module" th:if="${summary != null and totals.invoiceCount > 0}" th:src="@{/js/revenue-chart.js}"></script>
 </body>
 </html>

@@ -1,5 +1,26 @@
 # Test theo user story Sprint 1
 
+## Sprint 3 — Báo cáo của Toàn
+
+| User story | Tiêu chí và vị trí triển khai | Kiểm thử |
+|---|---|---|
+| SCRUM-53 / US-BC-01 | AC1–AC2: `SalesReportService` đổi kỳ theo giờ Việt Nam sang khoảng UTC từ đầu ngày đến trước đầu ngày kế tiếp. AC3: `SalesReportController` trả 400 khi ngày sai hoặc khoảng ngược. AC4: màn báo cáo hiển thị số 0 và trạng thái rỗng. | `SalesReportServiceTest`, `SalesReportViewTest` |
+| SCRUM-54 / US-BC-02 | AC1–AC4: `SalesReportRepository` cộng `invoices.total_amount` đã lưu sau giảm cho hóa đơn `ISSUED`, đơn `PAID` và thanh toán `SUCCESS` trong kỳ. Kỳ trống trả 0. | `SalesReportServiceTest`, `SalesReportViewTest` |
+| SCRUM-55 / US-BC-03 | AC1–AC3: doanh thu và số hóa đơn đến từ cùng truy vấn. Service chia trung bình đến 2 chữ số thập phân, làm tròn `HALF_UP` và trả 0 khi không có hóa đơn. | `SalesReportServiceTest`, `SalesReportViewTest` |
+| SCRUM-58 / US-BC-06 | AC1, AC3: danh sách và tổng dùng cùng điều kiện, kỳ và giao dịch đọc; tổng áp dụng cho toàn bộ trang kết quả. AC2: dùng chi tiết hóa đơn hiện có. AC4: Spring Security chỉ cho `MANAGER` vào hai URL báo cáo. | `SalesReportServiceTest`, `SalesReportViewTest`, kiểm thử chi tiết hóa đơn Sprint 2 |
+
+Các test báo cáo của Toàn nằm trong [Sprint3_Toan_Unittest](java/pos/Sprint3_Toan_Unittest), gồm 415 lượt unit test và 11 lượt kiểm thử MVC.
+
+Chạy riêng toàn bộ nhóm từ thư mục gốc dự án bằng PowerShell:
+
+```powershell
+mvn.cmd -B "-Dtest=pos.Sprint3_Toan_Unittest.*Test" test
+```
+
+Có thể thay mẫu package bằng tên lớp, ví dụ `"-Dtest=Scrum53ReportPeriodTest"`, để chạy riêng một SCRUM.
+
+## Sprint 1 và Sprint 2
+
 Mỗi story có một file riêng. Các hàm test giữ tên tiếng Việt không dấu.
 Bản tích hợp giữ cả quản lý sản phẩm (SCRUM-29/30), hóa đơn (SCRUM-45/46), ca (SCRUM-49–52), khuyến mãi.
 Số lượng test thay đổi theo phiên bản; chạy `mvn verify` để xem kết quả mới nhất.

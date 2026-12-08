@@ -3,6 +3,7 @@ package pos.repository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import java.math.BigDecimal;
+import java.util.List;
 import org.springframework.stereotype.Repository;
 import pos.dto.SalesReport;
 
@@ -27,6 +28,26 @@ public class SalesReportRepository {
                 Object[].class, period).getSingleResult();
         BigDecimal revenue = row[0] == null ? BigDecimal.ZERO : (BigDecimal) row[0];
         return new Aggregate(revenue, (Long) row[1]);
+    }
+
+    public List<SalesReport.DailySales> dailySales(SalesReport.Period period) {
+        // Invoice timestamps are stored in UTC. Modern POS sales use Vietnam time (UTC+07:00).
+        String businessDay = "cast(timestampadd(hour, 7, i.issuedAt) as LocalDate)";
+        return inPeriod("select new pos.dto.SalesReport$DailySales(" + businessDay
+                        + ", sum(i.totalAmount), count(i.id))\n" + COMPLETED_IN_PERIOD
+                        + " group by " + businessDay + " order by " + businessDay,
+                SalesReport.DailySales.class, period).getResultList();
+    }
+
+    public List<SalesReport.InvoiceRow> invoices(SalesReport.Period period, int offset, int limit) {
+        return inPeriod("""
+                select new pos.dto.SalesReport$InvoiceRow(i.id, i.invoiceNo, i.issuedAt,
+                    i.cashierNameSnapshot, s.shiftNo, i.totalAmount)
+                """ + COMPLETED_IN_PERIOD + " order by i.issuedAt desc, i.id desc",
+                SalesReport.InvoiceRow.class, period)
+                .setFirstResult(offset)
+                .setMaxResults(limit)
+                .getResultList();
     }
 
     private <T> TypedQuery<T> inPeriod(String jpql, Class<T> type, SalesReport.Period period) {

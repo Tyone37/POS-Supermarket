@@ -1,6 +1,8 @@
 package pos.Sprint3_Toan_Unittest;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -9,10 +11,12 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.ui.ExtendedModelMap;
 import pos.controller.SalesReportController;
 import pos.service.SalesReportService;
+import pos.dto.SalesReport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class Scrum53ReportPeriodTest {
     private static final String VALID = "2026-12-08";
@@ -45,6 +49,8 @@ class Scrum53ReportPeriodTest {
     @MethodSource("validPeriods")
     void acceptsSingleDaysAndInclusiveOrderedRanges(LocalDate from, LocalDate to) {
         var service = mock(SalesReportService.class);
+        when(service.summary(from, to)).thenReturn(new SalesReport.Summary(
+                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false));
         var response = new MockHttpServletResponse();
         var model = new ExtendedModelMap();
 

@@ -30,6 +30,15 @@ public class SalesReportRepository {
         return new Aggregate(revenue, (Long) row[1]);
     }
 
+    public List<SalesReport.DailySales> dailySales(SalesReport.Period period) {
+        // Invoice timestamps are stored in UTC. Modern POS sales use Vietnam time (UTC+07:00).
+        String businessDay = "cast(timestampadd(hour, 7, i.issuedAt) as LocalDate)";
+        return inPeriod("select new pos.dto.SalesReport$DailySales(" + businessDay
+                        + ", sum(i.totalAmount), count(i.id))\n" + COMPLETED_IN_PERIOD
+                        + " group by " + businessDay + " order by " + businessDay,
+                SalesReport.DailySales.class, period).getResultList();
+    }
+
     public List<SalesReport.InvoiceRow> invoices(SalesReport.Period period, int offset, int limit) {
         return inPeriod("""
                 select new pos.dto.SalesReport$InvoiceRow(i.id, i.invoiceNo, i.issuedAt,

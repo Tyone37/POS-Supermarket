@@ -69,7 +69,8 @@ class SalesReportViewTest {
 
     @Test
     void scrum53EmptyPeriodDisplaysZerosAndAnEmptyState() throws Exception {
-        when(reports.totals(FROM, FROM)).thenReturn(new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO));
+        when(reports.summary(FROM, FROM)).thenReturn(new SalesReport.Summary(
+                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false));
 
         mvc.perform(request("/reports", "MANAGER").param("from", FROM.toString()).param("to", FROM.toString()))
                 .andExpect(status().isOk())
@@ -79,14 +80,21 @@ class SalesReportViewTest {
 
     @Test
     void scrum54And55DisplayAllThreeMetricsAndPreserveThePeriod() throws Exception {
-        when(reports.totals(FROM, TO)).thenReturn(totals());
+        when(reports.summary(FROM, TO)).thenReturn(new SalesReport.Summary(totals(),
+                List.of(new SalesReport.ChartPoint(FROM, FROM, BigDecimal.ZERO, 0, 0),
+                        new SalesReport.ChartPoint(TO, TO, new BigDecimal("90000.00"), 2, 100)),
+                new BigDecimal("90000.00"), false));
 
         mvc.perform(period("/reports", "MANAGER"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"report-revenue\">90.000,00")))
                 .andExpect(content().string(containsString("id=\"report-count\">2")))
                 .andExpect(content().string(containsString("id=\"report-average\">45.000,00")))
-                .andExpect(content().string(containsString("/reports/invoices?from=2026-12-08&amp;to=2026-12-09")));
+                .andExpect(content().string(containsString("/reports/invoices?from=2026-12-08&amp;to=2026-12-09")))
+                .andExpect(content().string(containsString("Doanh thu theo ngày")))
+                .andExpect(content().string(containsString("data-period=\"08/12/2026\"")))
+                .andExpect(content().string(containsString("--bar-height: 100%")))
+                .andExpect(content().string(containsString("/js/revenue-chart.js")));
     }
 
     @Test

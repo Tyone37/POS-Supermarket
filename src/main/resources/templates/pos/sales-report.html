@@ -46,6 +46,44 @@
             <p class="value number" id="report-average" th:text="${#numbers.formatDecimal(totals.averageInvoiceValue,1,'POINT',2,'COMMA')} + ' ₫'"></p>
           </article>
         </section>
+        <section class="card revenue-chart" aria-labelledby="revenue-chart-title"
+                 th:if="${summary != null and totals.invoiceCount > 0}" data-revenue-chart>
+          <div class="cardhead">
+            <div>
+              <h2 id="revenue-chart-title" th:text="${summary.grouped ? 'Doanh thu theo nhóm ngày' : 'Doanh thu theo ngày'}"></h2>
+              <p>Giờ Việt Nam · Chọn một cột để xem doanh thu và số hóa đơn.</p>
+            </div>
+          </div>
+          <div class="revenue-chart-selection" aria-live="polite" th:with="first=${summary.points[0]}">
+            <strong data-revenue-period th:text="${#temporals.format(first.from, 'dd/MM/yyyy') +
+                (first.from == first.to ? '' : ' – ' + #temporals.format(first.to, 'dd/MM/yyyy'))}"></strong>
+            <span class="number" data-revenue-value th:text="${#numbers.formatDecimal(first.revenue,1,'POINT',2,'COMMA')} + ' ₫'"></span>
+            <span class="muted" data-revenue-count th:text="${first.invoiceCount} + ' hóa đơn'"></span>
+          </div>
+          <div class="revenue-chart-plot">
+            <div class="revenue-chart-axis" aria-hidden="true">
+              <span th:text="${#numbers.formatDecimal(summary.peak,1,'POINT',2,'COMMA')} + ' ₫'"></span>
+              <span>0 ₫</span>
+            </div>
+            <div class="revenue-chart-scroll">
+              <div class="revenue-chart-bars">
+                <button class="revenue-chart-point" type="button" th:each="point, state : ${summary.points}"
+                        th:with="period=${#temporals.format(point.from, 'dd/MM/yyyy') +
+                            (point.from == point.to ? '' : ' – ' + #temporals.format(point.to, 'dd/MM/yyyy'))},
+                            amount=${#numbers.formatDecimal(point.revenue,1,'POINT',2,'COMMA')} + ' ₫',
+                            count=${point.invoiceCount} + ' hóa đơn'"
+                        th:attr="data-period=${period},data-amount=${amount},data-count=${count},
+                                 aria-pressed=${state.first},aria-label=${period + ': ' + amount + ', ' + count},
+                                 title=${period + ': ' + amount + ', ' + count}">
+                  <span class="revenue-chart-track" aria-hidden="true">
+                    <span class="revenue-chart-bar" th:style="'--bar-height: ' + ${point.height} + '%'"></span>
+                  </span>
+                  <span aria-hidden="true" th:text="${#temporals.format(point.from, 'dd/MM')}"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
         <section class="card empty" th:if="${totals.invoiceCount == 0}">
           <h2>Không có hóa đơn hoàn tất trong kỳ</h2>
         </section>
@@ -77,5 +115,6 @@
   </div>
 </div>
 <th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+<script type="module" th:if="${summary != null and totals.invoiceCount > 0}" th:src="@{/js/revenue-chart.js}"></script>
 </body>
 </html>

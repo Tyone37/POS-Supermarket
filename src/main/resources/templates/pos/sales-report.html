@@ -90,6 +90,35 @@
         <section class="card empty" th:if="${totals.invoiceCount == 0}">
           <h2>Không có hóa đơn hoàn tất trong kỳ</h2>
         </section>
+        <section class="card table-card" id="daily-revenue" aria-labelledby="daily-revenue-title"
+                 th:if="${summary != null}" th:with="daily=${summary.daily}">
+          <div class="cardhead">
+            <h2 id="daily-revenue-title">Chi tiết doanh thu từng ngày</h2>
+          </div>
+          <div class="tablewrap">
+            <table>
+              <thead><tr><th scope="col">Ngày</th><th scope="col">Doanh thu</th></tr></thead>
+              <tbody>
+                <tr th:each="row : ${daily.rows}">
+                  <td data-label="Ngày"><time th:attr="datetime=${row.day}"
+                      th:text="${#temporals.format(row.day, 'dd/MM/yyyy')}"></time></td>
+                  <td data-label="Doanh thu" class="number"
+                      th:text="${#numbers.formatDecimal(row.revenue,1,'POINT',2,'COMMA')} + ' ₫'"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="tablefoot" aria-label="Phân trang doanh thu theo ngày" th:if="${daily.pageCount > 1}"
+               th:with="productPage=${products != null ? products.page : 0}">
+            <a class="btn" th:if="${daily.page > 0}"
+               th:href="@{/reports(from=${from},to=${to},dailyPage=${daily.page - 1},productPage=${productPage})}
+                        + '#daily-revenue'">Trang trước</a>
+            <span th:text="'Trang ' + ${daily.page + 1} + ' / ' + ${daily.pageCount}"></span>
+            <a class="btn" th:if="${daily.page + 1 < daily.pageCount}"
+               th:href="@{/reports(from=${from},to=${to},dailyPage=${daily.page + 1},productPage=${productPage})}
+                        + '#daily-revenue'">Trang sau</a>
+          </nav>
+        </section>
         <section class="card table-card" id="top-products" th:if="${products != null}"
                  aria-labelledby="top-products-title" th:with="ranking=${products}">
           <div class="cardhead">
@@ -124,12 +153,14 @@
             </table>
           </div>
           <nav class="tablefoot" aria-label="Phân trang sản phẩm bán chạy"
-               th:if="${ranking.page > 0 or ranking.hasNext}">
+               th:if="${ranking.page > 0 or ranking.hasNext}" th:with="dailyPage=${summary.daily.page}">
             <a class="btn" th:if="${ranking.page > 0}"
-               th:href="@{/reports(from=${from},to=${to},productPage=${ranking.page - 1})} + '#top-products'">Trang trước</a>
+               th:href="@{/reports(from=${from},to=${to},dailyPage=${dailyPage},productPage=${ranking.page - 1})}
+                        + '#top-products'">Trang trước</a>
             <span th:text="'Trang ' + ${ranking.page + 1}"></span>
             <a class="btn" th:if="${ranking.hasNext}"
-               th:href="@{/reports(from=${from},to=${to},productPage=${ranking.page + 1})} + '#top-products'">Trang sau</a>
+               th:href="@{/reports(from=${from},to=${to},dailyPage=${dailyPage},productPage=${ranking.page + 1})}
+                        + '#top-products'">Trang sau</a>
           </nav>
         </section>
         <section class="card table-card" th:if="${reconcile and totals.invoiceCount > 0}" aria-label="Danh sách đối chiếu">

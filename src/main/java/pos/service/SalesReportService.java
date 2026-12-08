@@ -31,6 +31,10 @@ public class SalesReportService {
     }
 
     public SalesReport.Summary summary(LocalDate from, LocalDate to) {
+        return summary(from, to, 0);
+    }
+
+    public SalesReport.Summary summary(LocalDate from, LocalDate to, int dailyPage) {
         var daily = reports.dailySales(period(from, to));
         long days = ChronoUnit.DAYS.between(from, to) + 1;
         long bucketSize = (days + MAX_CHART_POINTS - 1) / MAX_CHART_POINTS;
@@ -60,7 +64,7 @@ public class SalesReportService {
                 point.revenue(), point.invoiceCount(), scale.signum() == 0 ? 0 :
                 point.revenue().movePointRight(2).divide(scale, 0, RoundingMode.HALF_UP).intValueExact())).toList();
         return new SalesReport.Summary(totals(new SalesReportRepository.Aggregate(revenue, count)),
-                points, peak, bucketSize > 1);
+                points, peak, bucketSize > 1, dailyBreakdown(from, days, dailyPage, daily));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -84,6 +88,29 @@ public class SalesReportService {
         List<SalesReport.ProductRow> rows = productCount == 0 ? List.of()
                 : reports.topProducts(period, offset, PAGE_SIZE);
         return new SalesReport.ProductRanking(rows, page, (long) offset + 1, page < lastPage);
+    }
+
+    private SalesReport.DailyBreakdown dailyBreakdown(LocalDate from, long days, int requestedPage,
+                                                     List<SalesReport.DailySales> daily) {
+        int pageCount = Math.toIntExact((days - 1) / PAGE_SIZE + 1);
+        int page = Math.clamp(requestedPage, 0, pageCount - 1);
+        long offset = (long) page * PAGE_SIZE;
+        LocalDate first = from.plusDays(offset);
+        int rowCount = (int) Math.min(PAGE_SIZE, days - offset);
+        var rows = new ArrayList<SalesReport.DailySales>(rowCount);
+        for (int index = 0; index < rowCount; index++) {
+            rows.add(new SalesReport.DailySales(first.plusDays(index), BigDecimal.ZERO, 0));
+        }
+        for (var sale : daily) {
+            long index = ChronoUnit.DAYS.between(first, sale.day());
+            if (index >= rowCount) {
+                break;
+            }
+            if (index >= 0) {
+                rows.set((int) index, sale);
+            }
+        }
+        return new SalesReport.DailyBreakdown(List.copyOf(rows), page, pageCount);
     }
 
     private int pageIndex(int requestedPage, long lastPage) {

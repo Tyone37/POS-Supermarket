@@ -20,17 +20,18 @@ public class SalesReportController {
 
     @GetMapping("/reports")
     public String summary(@RequestParam(required = false) String from, @RequestParam(required = false) String to,
+                          @RequestParam(defaultValue = "0") int dailyPage,
                           @RequestParam(defaultValue = "0") int productPage, Model model, HttpServletResponse response) {
-        return show(from, to, false, productPage, model, response);
+        return show(from, to, false, dailyPage, productPage, model, response);
     }
 
     @GetMapping("/reports/invoices")
     public String invoices(@RequestParam(required = false) String from, @RequestParam(required = false) String to,
                            @RequestParam(defaultValue = "0") int page, Model model, HttpServletResponse response) {
-        return show(from, to, true, page, model, response);
+        return show(from, to, true, page, 0, model, response);
     }
 
-    private String show(String from, String to, boolean reconcile, int page, Model model,
+    private String show(String from, String to, boolean reconcile, int page, int productPage, Model model,
                         HttpServletResponse response) {
         if (from == null && to == null) {
             from = LocalDate.now(PosTime.BUSINESS_ZONE).toString();
@@ -53,10 +54,10 @@ public class SalesReportController {
                 model.addAttribute("reconciliation", result);
                 model.addAttribute("totals", result.totals());
             } else {
-                var summary = reports.summary(start, end);
+                var summary = page == 0 ? reports.summary(start, end) : reports.summary(start, end, page);
                 model.addAttribute("totals", summary.totals());
                 model.addAttribute("summary", summary);
-                model.addAttribute("products", reports.products(start, end, page));
+                model.addAttribute("products", reports.products(start, end, productPage));
             }
         } catch (DateTimeParseException exception) {
             return invalid(model, response, "Vui lòng nhập đủ hai ngày hợp lệ.");

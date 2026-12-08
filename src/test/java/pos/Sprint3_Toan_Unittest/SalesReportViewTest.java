@@ -31,6 +31,7 @@ import pos.service.SalesReportService;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -69,8 +70,9 @@ class SalesReportViewTest {
 
     @Test
     void scrum53EmptyPeriodDisplaysZerosAndAnEmptyState() throws Exception {
+        var daily = new SalesReport.DailyBreakdown(List.of(new SalesReport.DailySales(FROM, BigDecimal.ZERO, 0)), 0, 1);
         when(reports.summary(FROM, FROM)).thenReturn(new SalesReport.Summary(
-                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false));
+                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false, daily));
         when(reports.products(FROM, FROM, 0)).thenReturn(new SalesReport.ProductRanking(List.of(), 0, 1, false));
 
         mvc.perform(request("/reports", "MANAGER").param("from", FROM.toString()).param("to", FROM.toString()))
@@ -78,15 +80,20 @@ class SalesReportViewTest {
                 .andExpect(content().string(containsString("Không có hóa đơn hoàn tất trong kỳ")))
                 .andExpect(content().string(containsString("Không có sản phẩm bán trong kỳ.")))
                 .andExpect(content().string(containsString("id=\"top-products\"")))
-                .andExpect(content().string(containsString("id=\"report-count\">0")));
+                .andExpect(content().string(containsString("id=\"report-count\">0")))
+                .andExpect(content().string(stringContainsInOrder("id=\"daily-revenue\"",
+                        "<time datetime=\"2026-12-08\">08/12/2026</time>", ">0,00 ₫</td>")));
     }
 
     @Test
     void scrum54And55DisplayAllThreeMetricsAndPreserveThePeriod() throws Exception {
+        var daily = new SalesReport.DailyBreakdown(List.of(new SalesReport.DailySales(FROM, BigDecimal.ZERO, 0),
+                new SalesReport.DailySales(TO, new BigDecimal("90000.00"), 2)), 0, 1);
         when(reports.summary(FROM, TO)).thenReturn(new SalesReport.Summary(totals(),
                 List.of(new SalesReport.ChartPoint(FROM, FROM, BigDecimal.ZERO, 0, 0),
                         new SalesReport.ChartPoint(TO, TO, new BigDecimal("90000.00"), 2, 100)),
-                new BigDecimal("90000.00"), false));
+                new BigDecimal("90000.00"), false, daily));
+        when(reports.products(FROM, TO, 0)).thenReturn(new SalesReport.ProductRanking(List.of(), 0, 1, false));
 
         mvc.perform(period("/reports", "MANAGER"))
                 .andExpect(status().isOk())
@@ -100,6 +107,57 @@ class SalesReportViewTest {
                 .andExpect(content().string(containsString("data-invoices-url=\"/reports/invoices?from=2026-12-09&amp;to=2026-12-09\"")))
                 .andExpect(content().string(containsString("--bar-height: 100%")))
                 .andExpect(content().string(containsString("/js/revenue-chart.js")));
+    }
+
+    @Test
+    void scrum57RendersDailyRowsChronologicallyIncludingZeroRevenue() throws Exception {
+        dailyReport();
+
+        mvc.perform(dailyRequest())
+                .andExpect(status().isOk())
+                .andExpect(content().string(stringContainsInOrder("id=\"daily-revenue\"",
+                        "<time datetime=\"2027-01-02\">02/01/2027</time>", ">0,00 ₫</td>",
+                        "<time datetime=\"2027-01-03\">03/01/2027</time>", ">5.000,50 ₫</td>")));
+    }
+
+    @Test
+    void scrum57ChangingDailyPageKeepsWholePeriodTotalsVisible() throws Exception {
+        dailyReport();
+
+        mvc.perform(dailyRequest())
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"report-revenue\">90.000,00")));
+    }
+
+    private void dailyReport() {
+        var end = FROM.plusDays(51);
+        var firstOnPage = FROM.plusDays(25);
+        var daily = new SalesReport.DailyBreakdown(List.of(
+                new SalesReport.DailySales(firstOnPage, BigDecimal.ZERO, 0),
+                new SalesReport.DailySales(firstOnPage.plusDays(1), new BigDecimal("5000.50"), 1)), 1, 3);
+        when(reports.summary(FROM, end, 1)).thenReturn(new SalesReport.Summary(totals(),
+                List.of(new SalesReport.ChartPoint(FROM, end, new BigDecimal("90000.00"), 2, 100)),
+                new BigDecimal("90000.00"), true, daily));
+        var products = List.of(new SalesReport.ProductRow(37L, "Gạo", BigDecimal.ONE, new BigDecimal("5000.50")));
+        when(reports.products(FROM, end, 2)).thenReturn(new SalesReport.ProductRanking(products, 2, 51, true));
+    }
+
+    private MockHttpServletRequestBuilder dailyRequest() {
+        return request("/reports", "MANAGER").param("from", FROM.toString())
+                .param("to", FROM.plusDays(51).toString()).param("dailyPage", "1").param("productPage", "2");
+    }
+
+    @Test
+    void scrum57DailyPaginationPreservesThePeriodAndIndependentProductPage() throws Exception {
+        dailyReport();
+
+        mvc.perform(dailyRequest())
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Trang 2 / 3")))
+                .andExpect(content().string(containsString("dailyPage=0&amp;productPage=2#daily-revenue")))
+                .andExpect(content().string(containsString("dailyPage=2&amp;productPage=2#daily-revenue")))
+                .andExpect(content().string(containsString("dailyPage=1&amp;productPage=1#top-products")))
+                .andExpect(content().string(containsString("dailyPage=1&amp;productPage=3#top-products")));
     }
 
     @Test
@@ -131,9 +189,9 @@ class SalesReportViewTest {
         mvc.perform(period("/reports", "MANAGER").param("productPage", "1"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(
-                        "/reports?from=2026-12-08&amp;to=2026-12-09&amp;productPage=0#top-products")))
+                        "/reports?from=2026-12-08&amp;to=2026-12-09&amp;dailyPage=0&amp;productPage=0#top-products")))
                 .andExpect(content().string(containsString(
-                        "/reports?from=2026-12-08&amp;to=2026-12-09&amp;productPage=2#top-products")));
+                        "/reports?from=2026-12-08&amp;to=2026-12-09&amp;dailyPage=0&amp;productPage=2#top-products")));
     }
 
     @ParameterizedTest

@@ -1,0 +1,44 @@
+Rà soát unit test SCRUM-57 (2026-12-09)
+Yêu cầu: https://toannguyen260905.atlassian.net/browse/SCRUM-57
+
+Phạm vi: JUnit với repository mock và kiểm tra ngữ nghĩa HQL, không thực thi SQL.
+Thay hai test service gộp nhiều tình huống bằng các ca có mục tiêu độc lập.
+
+AC1 - Thứ tự ngày và doanh thu:
+  ac1ListsEachDayOnceInAscendingOrder: giữ đúng dòng doanh thu và thứ tự ngày.
+  calendarBoundariesDoNotSkipOrInventDates: năm nhuận, năm thường, giao năm.
+  periodUsesVietnamMidnightsAndIncludesTheWholeFinalDay: biên lọc UTC+7.
+  Query test kiểm tra HQL hợp lệ với MySQLDialect, group/order ngày Việt Nam,
+  điều kiện ISSUED / PAID / SUCCESS, đầu kỳ bao gồm và cuối kỳ loại trừ.
+
+AC2 - Ngày không bán vẫn xuất hiện:
+  ac2FillsMissingDaysBeforeBetweenAndAfterSalesWithZero: trống đầu/giữa/cuối.
+  ac2EntireEmptyPeriodStillListsEveryDay: toàn kỳ không có hóa đơn.
+
+AC3 - Đối chiếu tổng:
+  ac3DailyAmountsAndInvoiceCountsReconcileAcrossAllPages: tổng tiền có số lẻ
+  và số hóa đơn qua ba trang bằng tổng toàn kỳ trên từng trang.
+  Bộ test SalesReportChartTest hiện có kiểm tra tổng biểu đồ, không viết trùng.
+
+AC4 - Một ngày:
+  ac4SingleDayWithSalesShowsOnlyThatDay.
+  ac4SingleDayWithoutSalesShowsOneZeroRow.
+
+Phân trang:
+  paginationHasNoMissingOrRepeatedDayAtPageBoundaries: 25/26/50/51 ngày;
+  kiểm tra toàn bộ dòng, không bỏ ngày hoặc lặp ngày giữa các trang.
+  negativePageUsesFirstPage / pageAboveRangeUsesLastPage: chuẩn hóa trang yêu cầu.
+  View: tách hiển thị dòng, tổng toàn kỳ và link phân trang thành ba test.
+
+Thống kê:
+  Scrum57DailyRevenueTest: 16 lượt JUnit (parameterized tính theo bộ dữ liệu).
+  Scrum57DailySalesQueryTest: 1 lượt JUnit.
+  SalesReportViewTest: 3 lượt có tên scrum57.
+  Không cộng các test dùng chung vào số test riêng của SCRUM-57.
+
+Phần còn cần tester/integration xác minh:
+  - Hóa đơn thật sát 00:00 Việt Nam; nhiều hóa đơn cùng ngày và trạng thái khác nhau.
+  - SQL tổng hợp sau giảm trên MySQL, chưa trừ phiếu trả và có tính hóa đơn đổi mới.
+  - Đối chiếu tổng báo cáo với dữ liệu hóa đơn thật theo cùng bộ lọc.
+Unit test kiểm tra biến đổi dữ liệu tổng hợp và hợp đồng truy vấn;
+mock không chứng minh phép SUM/GROUP BY chạy đúng trên database thực tế.

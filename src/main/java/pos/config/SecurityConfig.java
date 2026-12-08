@@ -48,6 +48,7 @@ public class SecurityConfig {
                         .requestMatchers("/accounts", "/accounts/**").hasRole("ADMIN")
                         .requestMatchers("/products", "/products/**").hasRole("MANAGER")
                         .requestMatchers("/shifts/history", "/shifts/history/**").hasAnyRole("MANAGER", "ADMIN")
+                        .requestMatchers("/orders", "/orders/**").hasRole("MANAGER")
                         .requestMatchers("/promotions", "/promotions/**").hasRole("MANAGER")
                         .requestMatchers("/shifts", "/shifts/**", "/sales", "/sales/**").hasRole("CASHIER")
                         .requestMatchers("/invoices", "/invoices/**").hasAnyRole("CASHIER", "MANAGER", "ADMIN")

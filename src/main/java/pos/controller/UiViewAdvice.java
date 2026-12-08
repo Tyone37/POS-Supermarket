@@ -13,7 +13,7 @@ import pos.entity.AccountEntity;
 
 /** Read-only presentation data. No changes to sale, payment or shift transactions. */
 @ControllerAdvice(assignableTypes = {PosController.class, PromotionController.class,
-        UiNavigationController.class, ShiftClosingController.class, ShiftHistoryController.class,
+        UiNavigationController.class, ManagerOrderController.class, ShiftClosingController.class, ShiftHistoryController.class,
         InvoiceSearchController.class, ProductEditController.class})
 public class UiViewAdvice {
     private final EntityManager em;

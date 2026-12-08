@@ -36,7 +36,7 @@ public class SalesReportController {
             if (start.isAfter(end)) {
                 return invalid(model, response, "Ngày bắt đầu phải bằng hoặc trước ngày kết thúc.");
             }
-            model.addAttribute("emptyPeriod", reports.isEmpty(start, end));
+            model.addAttribute("totals", reports.totals(start, end));
         } catch (DateTimeParseException exception) {
             return invalid(model, response, "Vui lòng nhập đủ hai ngày hợp lệ.");
         }

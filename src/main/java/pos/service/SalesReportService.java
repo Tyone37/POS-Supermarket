@@ -17,8 +17,9 @@ public class SalesReportService {
         this.reports = reports;
     }
 
-    public boolean isEmpty(LocalDate from, LocalDate to) {
-        return reports.count(period(from, to)) == 0;
+    public SalesReport.Totals totals(LocalDate from, LocalDate to) {
+        var aggregate = reports.aggregate(period(from, to));
+        return new SalesReport.Totals(aggregate.revenue(), aggregate.invoiceCount());
     }
 
     private SalesReport.Period period(LocalDate from, LocalDate to) {

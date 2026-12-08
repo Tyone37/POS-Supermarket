@@ -26,6 +26,10 @@ public final class SalesReport {
         }
     }
 
+    public record ProductRow(Long productId, String productName, BigDecimal quantity, BigDecimal revenue) {}
+
+    public record ProductRanking(List<ProductRow> rows, int page, long firstRank, boolean hasNext) {}
+
     public record InvoiceRow(Long id, String invoiceNo, Timestamp issuedAt, String cashierName,
                              String shiftNo, BigDecimal totalAmount) {}
 

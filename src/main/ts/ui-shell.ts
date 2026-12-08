@@ -45,6 +45,23 @@ document.addEventListener("click", (event) => {
 });
 document.querySelectorAll<HTMLDialogElement>('dialog[data-open="true"]').forEach(dialog => dialog.showModal());
 const quickDialog = document.querySelector<HTMLDialogElement>("#quick-navigation");
+const replacementRows = document.querySelector<HTMLElement>("[data-return-replacements]");
+const replacementTemplate = document.querySelector<HTMLTemplateElement>("[data-return-replacement-template]");
+const addReplacement = document.querySelector<HTMLButtonElement>("[data-return-add-replacement]");
+if (replacementRows && replacementTemplate && addReplacement) {
+  const maxReplacements = 30;
+  addReplacement.hidden = replacementRows.childElementCount >= maxReplacements;
+  addReplacement.addEventListener("click", () => {
+    const index = replacementRows.childElementCount;
+    if (index >= maxReplacements) return;
+    const row = replacementTemplate.content.cloneNode(true) as DocumentFragment;
+    const fields = row.querySelectorAll<HTMLInputElement>("[data-replacement-field]");
+    fields.forEach(field => { field.name = `replacements[${index}].${field.dataset.replacementField}`; });
+    replacementRows.append(row);
+    fields[0]?.focus();
+    addReplacement.hidden = replacementRows.childElementCount >= maxReplacements;
+  });
+}
 const quickSearch = document.querySelector<HTMLInputElement>("[data-quick-search]");
 const quickResults = document.querySelector<HTMLElement>("[data-quick-results]");
 const normalizeUiText = (value: string): string => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi,"d").toLowerCase();

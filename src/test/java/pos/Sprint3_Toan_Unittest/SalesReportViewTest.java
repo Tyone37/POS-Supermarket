@@ -73,10 +73,13 @@ class SalesReportViewTest {
         var daily = new SalesReport.DailyBreakdown(List.of(new SalesReport.DailySales(FROM, BigDecimal.ZERO, 0)), 0, 1);
         when(reports.summary(FROM, FROM)).thenReturn(new SalesReport.Summary(
                 new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false, daily));
+        when(reports.products(FROM, FROM, 0)).thenReturn(new SalesReport.ProductRanking(List.of(), 0, 1, false));
 
         mvc.perform(request("/reports", "MANAGER").param("from", FROM.toString()).param("to", FROM.toString()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Không có hóa đơn hoàn tất trong kỳ")))
+                .andExpect(content().string(containsString("Không có sản phẩm bán trong kỳ.")))
+                .andExpect(content().string(containsString("id=\"top-products\"")))
                 .andExpect(content().string(containsString("id=\"report-count\">0")))
                 .andExpect(content().string(stringContainsInOrder("id=\"daily-revenue\"",
                         "<time datetime=\"2026-12-08\">08/12/2026</time>", ">0,00 ₫</td>")));
@@ -90,6 +93,7 @@ class SalesReportViewTest {
                 List.of(new SalesReport.ChartPoint(FROM, FROM, BigDecimal.ZERO, 0, 0),
                         new SalesReport.ChartPoint(TO, TO, new BigDecimal("90000.00"), 2, 100)),
                 new BigDecimal("90000.00"), false, daily));
+        when(reports.products(FROM, TO, 0)).thenReturn(new SalesReport.ProductRanking(List.of(), 0, 1, false));
 
         mvc.perform(period("/reports", "MANAGER"))
                 .andExpect(status().isOk())
@@ -134,22 +138,67 @@ class SalesReportViewTest {
         when(reports.summary(FROM, end, 1)).thenReturn(new SalesReport.Summary(totals(),
                 List.of(new SalesReport.ChartPoint(FROM, end, new BigDecimal("90000.00"), 2, 100)),
                 new BigDecimal("90000.00"), true, daily));
+        var products = List.of(new SalesReport.ProductRow(37L, "Gạo", BigDecimal.ONE, new BigDecimal("5000.50")));
+        when(reports.products(FROM, end, 2)).thenReturn(new SalesReport.ProductRanking(products, 2, 51, true));
     }
 
     private MockHttpServletRequestBuilder dailyRequest() {
         return request("/reports", "MANAGER").param("from", FROM.toString())
-                .param("to", FROM.plusDays(51).toString()).param("dailyPage", "1");
+                .param("to", FROM.plusDays(51).toString()).param("dailyPage", "1").param("productPage", "2");
     }
 
     @Test
-    void scrum57DailyPaginationPreservesTheSelectedPeriod() throws Exception {
+    void scrum57DailyPaginationPreservesThePeriodAndIndependentProductPage() throws Exception {
         dailyReport();
 
         mvc.perform(dailyRequest())
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Trang 2 / 3")))
-                .andExpect(content().string(containsString("to=2027-01-28&amp;dailyPage=0#daily-revenue")))
-                .andExpect(content().string(containsString("to=2027-01-28&amp;dailyPage=2#daily-revenue")));
+                .andExpect(content().string(containsString("dailyPage=0&amp;productPage=2#daily-revenue")))
+                .andExpect(content().string(containsString("dailyPage=2&amp;productPage=2#daily-revenue")))
+                .andExpect(content().string(containsString("dailyPage=1&amp;productPage=1#top-products")))
+                .andExpect(content().string(containsString("dailyPage=1&amp;productPage=3#top-products")));
+    }
+
+    @Test
+    void scrum56ManagerSeesEscapedSnapshotsFractionalQuantityAndNetRevenue() throws Exception {
+        productReport();
+
+        mvc.perform(period("/reports", "MANAGER").param("productPage", "1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Sản phẩm bán chạy")))
+                .andExpect(content().string(containsString("class=\"number\">26</td>")))
+                .andExpect(content().string(containsString("Gạo &amp; đậu")))
+                .andExpect(content().string(containsString("class=\"number\">3.5</td>")))
+                .andExpect(content().string(containsString("23.123,45 ₫")));
+    }
+
+    private void productReport() {
+        var rows = List.of(new SalesReport.ProductRow(37L, "Gạo & đậu", new BigDecimal("3.500"),
+                new BigDecimal("23123.45")));
+        when(reports.summary(FROM, TO)).thenReturn(new SalesReport.Summary(totals(),
+                List.of(new SalesReport.ChartPoint(FROM, TO, new BigDecimal("90000.00"), 2, 100)),
+                new BigDecimal("90000.00"), false));
+        when(reports.products(FROM, TO, 1)).thenReturn(new SalesReport.ProductRanking(rows, 1, 26, true));
+    }
+
+    @Test
+    void scrum56ProductPaginationPreservesTheSelectedPeriod() throws Exception {
+        productReport();
+
+        mvc.perform(period("/reports", "MANAGER").param("productPage", "1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "/reports?from=2026-12-08&amp;to=2026-12-09&amp;dailyPage=0&amp;productPage=0#top-products")))
+                .andExpect(content().string(containsString(
+                        "/reports?from=2026-12-08&amp;to=2026-12-09&amp;dailyPage=0&amp;productPage=2#top-products")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"CASHIER", "ADMIN"})
+    void scrum56ProductPagesRequireManager(String role) throws Exception {
+        mvc.perform(period("/reports", role).param("productPage", "1")).andExpect(status().isForbidden());
+        verifyNoInteractions(reports);
     }
 
     @Test

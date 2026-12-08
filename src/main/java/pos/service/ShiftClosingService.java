@@ -70,10 +70,12 @@ public class ShiftClosingService {
 
     private ShiftClosePreview calculate(Map<String, Object> shift, long accountId, BigDecimal actualCash) {
         long shiftId = PosSupport.id(shift, "id");
+        if (db.returnNeedsBankResolution(shiftId)) {
+            throw new BusinessException("Ca còn phiếu hoàn khoản đang xử lý. Hãy hoàn tất phiếu trước khi kết thúc ca.");
+        }
         var invoices = db.completedShiftInvoices(shiftId, accountId);
         BigDecimal revenue = invoices.stream().map(ShiftInvoice::totalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal cashSales = invoices.stream().filter(invoice -> "CASH".equals(invoice.method()))
-                .map(ShiftInvoice::totalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal cashSales = invoices.stream().map(ShiftInvoice::cashAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal refunds = db.completedCashRefunds(shiftId, accountId);
         BigDecimal opening = (BigDecimal) shift.get("opening_cash");
         BigDecimal expected = opening.add(cashSales).subtract(refunds);

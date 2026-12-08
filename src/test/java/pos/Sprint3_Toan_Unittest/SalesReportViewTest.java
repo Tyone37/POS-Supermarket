@@ -71,7 +71,7 @@ class SalesReportViewTest {
     @Test
     void scrum53EmptyPeriodDisplaysZerosAndAnEmptyState() throws Exception {
         var daily = new SalesReport.DailyBreakdown(List.of(new SalesReport.DailySales(FROM, BigDecimal.ZERO, 0)), 0, 1);
-        when(reports.summary(FROM, FROM, 0)).thenReturn(new SalesReport.Summary(
+        when(reports.summary(FROM, FROM)).thenReturn(new SalesReport.Summary(
                 new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false, daily));
 
         mvc.perform(request("/reports", "MANAGER").param("from", FROM.toString()).param("to", FROM.toString()))
@@ -86,7 +86,7 @@ class SalesReportViewTest {
     void scrum54And55DisplayAllThreeMetricsAndPreserveThePeriod() throws Exception {
         var daily = new SalesReport.DailyBreakdown(List.of(new SalesReport.DailySales(FROM, BigDecimal.ZERO, 0),
                 new SalesReport.DailySales(TO, new BigDecimal("90000.00"), 2)), 0, 1);
-        when(reports.summary(FROM, TO, 0)).thenReturn(new SalesReport.Summary(totals(),
+        when(reports.summary(FROM, TO)).thenReturn(new SalesReport.Summary(totals(),
                 List.of(new SalesReport.ChartPoint(FROM, FROM, BigDecimal.ZERO, 0, 0),
                         new SalesReport.ChartPoint(TO, TO, new BigDecimal("90000.00"), 2, 100)),
                 new BigDecimal("90000.00"), false, daily));

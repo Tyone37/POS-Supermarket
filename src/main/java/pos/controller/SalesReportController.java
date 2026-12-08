@@ -53,7 +53,7 @@ public class SalesReportController {
                 model.addAttribute("reconciliation", result);
                 model.addAttribute("totals", result.totals());
             } else {
-                var summary = reports.summary(start, end, page);
+                var summary = page == 0 ? reports.summary(start, end) : reports.summary(start, end, page);
                 model.addAttribute("totals", summary.totals());
                 model.addAttribute("summary", summary);
             }

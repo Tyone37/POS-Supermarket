@@ -19,7 +19,12 @@ public final class SalesReport {
     public record DailyBreakdown(List<DailySales> rows, int page, int pageCount) {}
 
     public record Summary(Totals totals, List<ChartPoint> points, BigDecimal peak, boolean grouped,
-                          DailyBreakdown daily) {}
+                          DailyBreakdown daily) {
+        // SalesReportService supplies the complete daily breakdown for report requests.
+        public Summary(Totals totals, List<ChartPoint> points, BigDecimal peak, boolean grouped) {
+            this(totals, points, peak, grouped, new DailyBreakdown(List.of(), 0, 0));
+        }
+    }
 
     public record InvoiceRow(Long id, String invoiceNo, Timestamp issuedAt, String cashierName,
                              String shiftNo, BigDecimal totalAmount) {}

@@ -15,6 +15,7 @@ import pos.dto.SalesReport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -49,9 +50,8 @@ class Scrum53ReportPeriodTest {
     @MethodSource("validPeriods")
     void acceptsSingleDaysAndInclusiveOrderedRanges(LocalDate from, LocalDate to) {
         var service = mock(SalesReportService.class);
-        when(service.summary(from, to, 0)).thenReturn(new SalesReport.Summary(
-                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false,
-                new SalesReport.DailyBreakdown(List.of(), 0, 1)));
+        when(service.summary(from, to)).thenReturn(new SalesReport.Summary(
+                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false));
         var response = new MockHttpServletResponse();
         var model = new ExtendedModelMap();
 
@@ -60,6 +60,7 @@ class Scrum53ReportPeriodTest {
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(model).containsEntry("from", from.toString()).containsEntry("to", to.toString());
         assertThat(model).doesNotContainKey("error");
+        verify(service).summary(from, to);
     }
 
     static Stream<Arguments> validPeriods() {

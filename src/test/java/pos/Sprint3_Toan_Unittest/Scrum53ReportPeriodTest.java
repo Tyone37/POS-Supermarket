@@ -28,7 +28,7 @@ class Scrum53ReportPeriodTest {
         var response = new MockHttpServletResponse();
         var model = new ExtendedModelMap();
 
-        assertThat(new SalesReportController(service).summary(from, to, model, response))
+        assertThat(new SalesReportController(service).summary(from, to, 0, model, response))
                 .isEqualTo("pos/sales-report");
         assertThat(response.getStatus()).isEqualTo(400);
         assertThat(model.get("error")).isEqualTo("Vui lòng nhập đủ hai ngày hợp lệ.");
@@ -49,12 +49,13 @@ class Scrum53ReportPeriodTest {
     @MethodSource("validPeriods")
     void acceptsSingleDaysAndInclusiveOrderedRanges(LocalDate from, LocalDate to) {
         var service = mock(SalesReportService.class);
-        when(service.summary(from, to)).thenReturn(new SalesReport.Summary(
-                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false));
+        when(service.summary(from, to, 0)).thenReturn(new SalesReport.Summary(
+                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false,
+                new SalesReport.ProductRanking(List.of(), 0, 1, false)));
         var response = new MockHttpServletResponse();
         var model = new ExtendedModelMap();
 
-        assertThat(new SalesReportController(service).summary(from.toString(), to.toString(), model, response))
+        assertThat(new SalesReportController(service).summary(from.toString(), to.toString(), 0, model, response))
                 .isEqualTo("pos/sales-report");
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(model).containsEntry("from", from.toString()).containsEntry("to", to.toString());
@@ -73,7 +74,7 @@ class Scrum53ReportPeriodTest {
         var response = new MockHttpServletResponse();
         var model = new ExtendedModelMap();
 
-        new SalesReportController(service).summary(start.plusDays(1).toString(), start.toString(), model, response);
+        new SalesReportController(service).summary(start.plusDays(1).toString(), start.toString(), 0, model, response);
 
         assertThat(response.getStatus()).isEqualTo(400);
         assertThat(model.get("error")).isEqualTo("Ngày bắt đầu phải bằng hoặc trước ngày kết thúc.");

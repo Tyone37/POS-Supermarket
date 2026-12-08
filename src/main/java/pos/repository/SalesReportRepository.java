@@ -9,13 +9,16 @@ import pos.dto.SalesReport;
 
 @Repository
 public class SalesReportRepository {
-    private static final String COMPLETED_IN_PERIOD = """
-            from InvoiceEntity i, OrderEntity o, PaymentEntity p, ShiftEntity s
+    private static final String SALES_SOURCES = "from InvoiceEntity i, OrderEntity o, PaymentEntity p, ShiftEntity s";
+    private static final String COMPLETED_FILTER = """
             where i.orderId = o.id and i.paymentId = p.id and p.orderId = o.id
               and o.shiftId = s.id
               and i.status = 'ISSUED' and o.status = 'PAID' and p.status = 'SUCCESS'
               and i.issuedAt >= :start and i.issuedAt < :end
             """;
+    private static final String COMPLETED_IN_PERIOD = SALES_SOURCES + "\n" + COMPLETED_FILTER;
+    private static final String COMPLETED_LINES_IN_PERIOD = SALES_SOURCES
+            + ", OrderItemEntity l\n" + COMPLETED_FILTER + "and l.orderId = i.orderId\n";
 
     private final EntityManager entityManager;
 
@@ -45,6 +48,33 @@ public class SalesReportRepository {
                     i.cashierNameSnapshot, s.shiftNo, i.totalAmount)
                 """ + COMPLETED_IN_PERIOD + " order by i.issuedAt desc, i.id desc",
                 SalesReport.InvoiceRow.class, period)
+                .setFirstResult(offset)
+                .setMaxResults(limit)
+                .getResultList();
+    }
+
+    public long countProducts(SalesReport.Period period) {
+        return inPeriod("select count(distinct l.productId)\n" + COMPLETED_LINES_IN_PERIOD,
+                Long.class, period).getSingleResult();
+    }
+
+    public List<SalesReport.ProductRow> topProducts(SalesReport.Period period, int offset, int limit) {
+        // Each product keeps its latest eligible invoice snapshot, even if its name changed within the period.
+        return inPeriod("""
+                select new pos.dto.SalesReport$ProductRow(sales.productId, sales.productName,
+                    sales.quantity, sales.revenue)
+                from (
+                    select l.productId as productId, l.productNameSnapshot as productName,
+                        sum(l.quantity) over (partition by l.productId) as quantity,
+                        sum(l.lineTotal) over (partition by l.productId) as revenue,
+                        cast(row_number() over (
+                            partition by l.productId order by i.issuedAt desc, i.id desc, l.id desc
+                        ) as Long) as recency
+                """ + COMPLETED_LINES_IN_PERIOD + """
+                ) sales
+                where sales.recency = 1
+                order by sales.quantity desc, sales.revenue desc, sales.productName asc, sales.productId asc
+                """, SalesReport.ProductRow.class, period)
                 .setFirstResult(offset)
                 .setMaxResults(limit)
                 .getResultList();

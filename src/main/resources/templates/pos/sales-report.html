@@ -90,6 +90,48 @@
         <section class="card empty" th:if="${totals.invoiceCount == 0}">
           <h2>Không có hóa đơn hoàn tất trong kỳ</h2>
         </section>
+        <section class="card table-card" id="top-products" th:if="${summary != null}"
+                 aria-labelledby="top-products-title" th:with="ranking=${summary.products}">
+          <div class="cardhead">
+            <div>
+              <h2 id="top-products-title">Sản phẩm bán chạy</h2>
+              <p>Xếp theo số lượng bán. Doanh thu sau giảm, chưa trừ trả hàng và hoàn tiền.</p>
+            </div>
+          </div>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Hạng</th>
+                  <th scope="col">Sản phẩm</th>
+                  <th scope="col">Số lượng bán</th>
+                  <th scope="col">Doanh thu</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="row, state : ${ranking.rows}">
+                  <td data-label="Hạng" class="number" th:text="${ranking.firstRank + state.index}"></td>
+                  <td data-label="Sản phẩm" th:text="${row.productName}"></td>
+                  <td data-label="Số lượng bán" class="number"
+                      th:text="${row.quantity.stripTrailingZeros().toPlainString()}"></td>
+                  <td data-label="Doanh thu" class="number"
+                      th:text="${#numbers.formatDecimal(row.revenue,1,'POINT',2,'COMMA')} + ' ₫'"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(ranking.rows)}">
+                  <td colspan="4">Không có sản phẩm bán trong kỳ.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <nav class="tablefoot" aria-label="Phân trang sản phẩm bán chạy"
+               th:if="${ranking.page > 0 or ranking.hasNext}">
+            <a class="btn" th:if="${ranking.page > 0}"
+               th:href="@{/reports(from=${from},to=${to},productPage=${ranking.page - 1})} + '#top-products'">Trang trước</a>
+            <span th:text="'Trang ' + ${ranking.page + 1}"></span>
+            <a class="btn" th:if="${ranking.hasNext}"
+               th:href="@{/reports(from=${from},to=${to},productPage=${ranking.page + 1})} + '#top-products'">Trang sau</a>
+          </nav>
+        </section>
         <section class="card table-card" th:if="${reconcile and totals.invoiceCount > 0}" aria-label="Danh sách đối chiếu">
           <div class="tablewrap">
             <table>

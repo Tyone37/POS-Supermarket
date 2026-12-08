@@ -20,8 +20,8 @@ public class SalesReportController {
 
     @GetMapping("/reports")
     public String summary(@RequestParam(required = false) String from, @RequestParam(required = false) String to,
-                          Model model, HttpServletResponse response) {
-        return show(from, to, false, 0, model, response);
+                          @RequestParam(defaultValue = "0") int productPage, Model model, HttpServletResponse response) {
+        return show(from, to, false, productPage, model, response);
     }
 
     @GetMapping("/reports/invoices")
@@ -53,7 +53,7 @@ public class SalesReportController {
                 model.addAttribute("reconciliation", result);
                 model.addAttribute("totals", result.totals());
             } else {
-                var summary = reports.summary(start, end);
+                var summary = reports.summary(start, end, page);
                 model.addAttribute("totals", summary.totals());
                 model.addAttribute("summary", summary);
             }

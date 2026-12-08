@@ -26,7 +26,7 @@ class SalesReportChartTest {
                 new SalesReport.DailySales(START, new BigDecimal("30000.50"), 1),
                 new SalesReport.DailySales(START.plusDays(2), new BigDecimal("60001.00"), 2)));
 
-        var summary = service.summary(START, START.plusDays(2));
+        var summary = service.summary(START, START.plusDays(2), 0);
 
         assertThat(summary.points()).extracting(SalesReport.ChartPoint::from)
                 .containsExactly(START, START.plusDays(1), START.plusDays(2));
@@ -46,7 +46,7 @@ class SalesReportChartTest {
                 .thenReturn(List.of(new SalesReport.DailySales(START, BigDecimal.ONE, 1),
                         new SalesReport.DailySales(end, BigDecimal.TEN, 2)));
 
-        var summary = service.summary(START, end);
+        var summary = service.summary(START, end, 0);
 
         assertThat(summary.grouped()).isTrue();
         assertThat(summary.points()).hasSize(17);
@@ -62,7 +62,7 @@ class SalesReportChartTest {
         when(repository.dailySales(period("2026-12-07T17:00:00Z", "2026-12-08T17:00:00Z")))
                 .thenReturn(List.of(new SalesReport.DailySales(START, BigDecimal.ZERO, 1)));
 
-        var summary = service.summary(START, START);
+        var summary = service.summary(START, START, 0);
 
         assertThat(summary.points()).singleElement().extracting(SalesReport.ChartPoint::height).isEqualTo(0);
         assertThat(summary.totals().invoiceCount()).isEqualTo(1);

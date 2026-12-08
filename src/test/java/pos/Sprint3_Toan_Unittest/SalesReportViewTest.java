@@ -69,21 +69,24 @@ class SalesReportViewTest {
 
     @Test
     void scrum53EmptyPeriodDisplaysZerosAndAnEmptyState() throws Exception {
-        when(reports.summary(FROM, FROM)).thenReturn(new SalesReport.Summary(
-                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false));
+        when(reports.summary(FROM, FROM, 0)).thenReturn(new SalesReport.Summary(
+                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false,
+                new SalesReport.ProductRanking(List.of(), 0, 1, false)));
 
         mvc.perform(request("/reports", "MANAGER").param("from", FROM.toString()).param("to", FROM.toString()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Không có hóa đơn hoàn tất trong kỳ")))
+                .andExpect(content().string(containsString("Không có sản phẩm bán trong kỳ.")))
+                .andExpect(content().string(containsString("id=\"top-products\"")))
                 .andExpect(content().string(containsString("id=\"report-count\">0")));
     }
 
     @Test
     void scrum54And55DisplayAllThreeMetricsAndPreserveThePeriod() throws Exception {
-        when(reports.summary(FROM, TO)).thenReturn(new SalesReport.Summary(totals(),
+        when(reports.summary(FROM, TO, 0)).thenReturn(new SalesReport.Summary(totals(),
                 List.of(new SalesReport.ChartPoint(FROM, FROM, BigDecimal.ZERO, 0, 0),
                         new SalesReport.ChartPoint(TO, TO, new BigDecimal("90000.00"), 2, 100)),
-                new BigDecimal("90000.00"), false));
+                new BigDecimal("90000.00"), false, new SalesReport.ProductRanking(List.of(), 0, 1, false)));
 
         mvc.perform(period("/reports", "MANAGER"))
                 .andExpect(status().isOk())
@@ -97,6 +100,34 @@ class SalesReportViewTest {
                 .andExpect(content().string(containsString("data-invoices-url=\"/reports/invoices?from=2026-12-09&amp;to=2026-12-09\"")))
                 .andExpect(content().string(containsString("--bar-height: 100%")))
                 .andExpect(content().string(containsString("/js/revenue-chart.js")));
+    }
+
+    @Test
+    void scrum56ManagerSeesRankedSnapshotsAndCanPageWithinTheSelectedPeriod() throws Exception {
+        var rows = List.of(new SalesReport.ProductRow(37L, "Gạo & đậu", new BigDecimal("3.500"),
+                new BigDecimal("23123.45")));
+        when(reports.summary(FROM, TO, 1)).thenReturn(new SalesReport.Summary(totals(),
+                List.of(new SalesReport.ChartPoint(FROM, TO, new BigDecimal("90000.00"), 2, 100)),
+                new BigDecimal("90000.00"), false, new SalesReport.ProductRanking(rows, 1, 26, true)));
+
+        mvc.perform(period("/reports", "MANAGER").param("productPage", "1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Sản phẩm bán chạy")))
+                .andExpect(content().string(containsString("class=\"number\">26</td>")))
+                .andExpect(content().string(containsString("Gạo &amp; đậu")))
+                .andExpect(content().string(containsString("class=\"number\">3.5</td>")))
+                .andExpect(content().string(containsString("23.123,45 ₫")))
+                .andExpect(content().string(containsString(
+                        "/reports?from=2026-12-08&amp;to=2026-12-09&amp;productPage=0#top-products")))
+                .andExpect(content().string(containsString(
+                        "/reports?from=2026-12-08&amp;to=2026-12-09&amp;productPage=2#top-products")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"CASHIER", "ADMIN"})
+    void scrum56ProductPagesRequireManager(String role) throws Exception {
+        mvc.perform(period("/reports", role).param("productPage", "1")).andExpect(status().isForbidden());
+        verifyNoInteractions(reports);
     }
 
     @Test

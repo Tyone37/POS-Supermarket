@@ -69,9 +69,9 @@ class SalesReportViewTest {
 
     @Test
     void scrum53EmptyPeriodDisplaysZerosAndAnEmptyState() throws Exception {
-        when(reports.summary(FROM, FROM, 0)).thenReturn(new SalesReport.Summary(
-                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false,
-                new SalesReport.ProductRanking(List.of(), 0, 1, false)));
+        when(reports.summary(FROM, FROM)).thenReturn(new SalesReport.Summary(
+                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false));
+        when(reports.products(FROM, FROM, 0)).thenReturn(new SalesReport.ProductRanking(List.of(), 0, 1, false));
 
         mvc.perform(request("/reports", "MANAGER").param("from", FROM.toString()).param("to", FROM.toString()))
                 .andExpect(status().isOk())
@@ -83,10 +83,10 @@ class SalesReportViewTest {
 
     @Test
     void scrum54And55DisplayAllThreeMetricsAndPreserveThePeriod() throws Exception {
-        when(reports.summary(FROM, TO, 0)).thenReturn(new SalesReport.Summary(totals(),
+        when(reports.summary(FROM, TO)).thenReturn(new SalesReport.Summary(totals(),
                 List.of(new SalesReport.ChartPoint(FROM, FROM, BigDecimal.ZERO, 0, 0),
                         new SalesReport.ChartPoint(TO, TO, new BigDecimal("90000.00"), 2, 100)),
-                new BigDecimal("90000.00"), false, new SalesReport.ProductRanking(List.of(), 0, 1, false)));
+                new BigDecimal("90000.00"), false));
 
         mvc.perform(period("/reports", "MANAGER"))
                 .andExpect(status().isOk())
@@ -106,9 +106,10 @@ class SalesReportViewTest {
     void scrum56ManagerSeesRankedSnapshotsAndCanPageWithinTheSelectedPeriod() throws Exception {
         var rows = List.of(new SalesReport.ProductRow(37L, "Gạo & đậu", new BigDecimal("3.500"),
                 new BigDecimal("23123.45")));
-        when(reports.summary(FROM, TO, 1)).thenReturn(new SalesReport.Summary(totals(),
+        when(reports.summary(FROM, TO)).thenReturn(new SalesReport.Summary(totals(),
                 List.of(new SalesReport.ChartPoint(FROM, TO, new BigDecimal("90000.00"), 2, 100)),
-                new BigDecimal("90000.00"), false, new SalesReport.ProductRanking(rows, 1, 26, true)));
+                new BigDecimal("90000.00"), false));
+        when(reports.products(FROM, TO, 1)).thenReturn(new SalesReport.ProductRanking(rows, 1, 26, true));
 
         mvc.perform(period("/reports", "MANAGER").param("productPage", "1"))
                 .andExpect(status().isOk())

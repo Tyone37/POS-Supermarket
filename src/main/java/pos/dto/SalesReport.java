@@ -16,8 +16,7 @@ public final class SalesReport {
 
     public record ChartPoint(LocalDate from, LocalDate to, BigDecimal revenue, long invoiceCount, int height) {}
 
-    public record Summary(Totals totals, List<ChartPoint> points, BigDecimal peak, boolean grouped,
-                          ProductRanking products) {}
+    public record Summary(Totals totals, List<ChartPoint> points, BigDecimal peak, boolean grouped) {}
 
     public record ProductRow(Long productId, String productName, BigDecimal quantity, BigDecimal revenue) {}
 

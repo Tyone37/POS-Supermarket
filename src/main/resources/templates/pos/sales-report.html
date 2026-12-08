@@ -90,8 +90,8 @@
         <section class="card empty" th:if="${totals.invoiceCount == 0}">
           <h2>Không có hóa đơn hoàn tất trong kỳ</h2>
         </section>
-        <section class="card table-card" id="top-products" th:if="${summary != null}"
-                 aria-labelledby="top-products-title" th:with="ranking=${summary.products}">
+        <section class="card table-card" id="top-products" th:if="${products != null}"
+                 aria-labelledby="top-products-title" th:with="ranking=${products}">
           <div class="cardhead">
             <div>
               <h2 id="top-products-title">Sản phẩm bán chạy</h2>

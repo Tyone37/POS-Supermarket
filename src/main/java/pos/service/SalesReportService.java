@@ -30,10 +30,8 @@ public class SalesReportService {
         return totals(reports.aggregate(period(from, to)));
     }
 
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public SalesReport.Summary summary(LocalDate from, LocalDate to, int productPage) {
-        var period = period(from, to);
-        var daily = reports.dailySales(period);
+    public SalesReport.Summary summary(LocalDate from, LocalDate to) {
+        var daily = reports.dailySales(period(from, to));
         long days = ChronoUnit.DAYS.between(from, to) + 1;
         long bucketSize = (days + MAX_CHART_POINTS - 1) / MAX_CHART_POINTS;
         var buckets = new ArrayList<SalesReport.ChartPoint>();
@@ -62,7 +60,7 @@ public class SalesReportService {
                 point.revenue(), point.invoiceCount(), scale.signum() == 0 ? 0 :
                 point.revenue().movePointRight(2).divide(scale, 0, RoundingMode.HALF_UP).intValueExact())).toList();
         return new SalesReport.Summary(totals(new SalesReportRepository.Aggregate(revenue, count)),
-                points, peak, bucketSize > 1, rankProducts(period, count, productPage));
+                points, peak, bucketSize > 1);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -76,11 +74,9 @@ public class SalesReportService {
         return new SalesReport.Reconciliation(totals(aggregate), invoices, page, page < lastPage);
     }
 
-    private SalesReport.ProductRanking rankProducts(SalesReport.Period period, long invoiceCount, int requestedPage) {
-        if (invoiceCount == 0) {
-            return new SalesReport.ProductRanking(List.of(), 0, 1, false);
-        }
-
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public SalesReport.ProductRanking products(LocalDate from, LocalDate to, int requestedPage) {
+        var period = period(from, to);
         long productCount = reports.countProducts(period);
         long lastPage = Math.max(0, productCount - 1) / PAGE_SIZE;
         int page = pageIndex(requestedPage, lastPage);

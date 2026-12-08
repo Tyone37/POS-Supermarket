@@ -53,9 +53,10 @@ public class SalesReportController {
                 model.addAttribute("reconciliation", result);
                 model.addAttribute("totals", result.totals());
             } else {
-                var summary = reports.summary(start, end, page);
+                var summary = reports.summary(start, end);
                 model.addAttribute("totals", summary.totals());
                 model.addAttribute("summary", summary);
+                model.addAttribute("products", reports.products(start, end, page));
             }
         } catch (DateTimeParseException exception) {
             return invalid(model, response, "Vui lòng nhập đủ hai ngày hợp lệ.");

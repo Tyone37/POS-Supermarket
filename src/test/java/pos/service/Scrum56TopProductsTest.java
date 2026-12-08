@@ -29,49 +29,29 @@ class Scrum56TopProductsTest {
 
     @ParameterizedTest
     @CsvSource({"51,-1,0,true", "51,1,1,true", "51,2147483647,2,false", "25,1,0,false"})
-    void pagesTheCompleteRankingUsingTheSamePeriodAsTheSummary(
+    void pagesTheCompleteRankingInTheSelectedBusinessPeriod(
             long productCount, int requestedPage, int page, boolean hasNext) {
         var row = new SalesReport.ProductRow(91L, "Gạo thơm", new BigDecimal("3.500"),
                 new BigDecimal("12345.67"));
         int offset = page * 25;
-        when(repository.dailySales(PERIOD)).thenReturn(List.of(
-                new SalesReport.DailySales(FROM, new BigDecimal("30000.00"), 1),
-                new SalesReport.DailySales(TO, new BigDecimal("40000.00"), 2)));
         when(repository.countProducts(PERIOD)).thenReturn(productCount);
         when(repository.topProducts(PERIOD, offset, 25)).thenReturn(List.of(row));
 
-        var summary = service.summary(FROM, TO, requestedPage);
+        var ranking = service.products(FROM, TO, requestedPage);
 
-        assertThat(summary.products()).isEqualTo(new SalesReport.ProductRanking(List.of(row), page, offset + 1, hasNext));
-        assertThat(summary.totals().invoiceCount()).isEqualTo(3);
-        assertThat(summary.totals().revenue()).isEqualByComparingTo("70000.00");
-        verify(repository).dailySales(PERIOD);
+        assertThat(ranking).isEqualTo(new SalesReport.ProductRanking(List.of(row), page, offset + 1, hasNext));
         verify(repository).countProducts(PERIOD);
         verify(repository).topProducts(PERIOD, offset, 25);
         verifyNoMoreInteractions(repository);
     }
 
     @Test
-    void returnsAnEmptyFirstPageWhenThereAreNoCompletedInvoices() {
-        when(repository.dailySales(PERIOD)).thenReturn(List.of());
-
-        var summary = service.summary(FROM, TO, 5);
-
-        assertThat(summary.products()).isEqualTo(new SalesReport.ProductRanking(List.of(), 0, 1, false));
-        verify(repository).dailySales(PERIOD);
-        verifyNoMoreInteractions(repository);
-    }
-
-    @Test
-    void returnsAnEmptyFirstPageWhenCompletedInvoicesHaveNoProductLines() {
-        when(repository.dailySales(PERIOD)).thenReturn(List.of(
-                new SalesReport.DailySales(FROM, BigDecimal.ZERO, 1)));
+    void returnsAnEmptyFirstPageWhenThePeriodHasNoCompletedProductLines() {
         when(repository.countProducts(PERIOD)).thenReturn(0L);
 
-        var summary = service.summary(FROM, TO, 5);
+        var ranking = service.products(FROM, TO, 5);
 
-        assertThat(summary.products()).isEqualTo(new SalesReport.ProductRanking(List.of(), 0, 1, false));
-        verify(repository).dailySales(PERIOD);
+        assertThat(ranking).isEqualTo(new SalesReport.ProductRanking(List.of(), 0, 1, false));
         verify(repository).countProducts(PERIOD);
         verifyNoMoreInteractions(repository);
     }

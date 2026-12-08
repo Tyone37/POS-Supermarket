@@ -49,9 +49,8 @@ class Scrum53ReportPeriodTest {
     @MethodSource("validPeriods")
     void acceptsSingleDaysAndInclusiveOrderedRanges(LocalDate from, LocalDate to) {
         var service = mock(SalesReportService.class);
-        when(service.summary(from, to, 0)).thenReturn(new SalesReport.Summary(
-                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false,
-                new SalesReport.ProductRanking(List.of(), 0, 1, false)));
+        when(service.summary(from, to)).thenReturn(new SalesReport.Summary(
+                new SalesReport.Totals(BigDecimal.ZERO, 0, BigDecimal.ZERO), List.of(), BigDecimal.ZERO, false));
         var response = new MockHttpServletResponse();
         var model = new ExtendedModelMap();
 

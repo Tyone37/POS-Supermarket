@@ -35,8 +35,7 @@ public class ShiftService {
         var invoices = db.completedShiftInvoices(PosSupport.id(shift, "id"), PosSupport.id(actor, "id"));
         BigDecimal revenue = invoices.stream().map(ShiftInvoice::totalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal cashRevenue = invoices.stream().filter(invoice -> "CASH".equals(invoice.method()))
-                .map(ShiftInvoice::totalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal cashRevenue = invoices.stream().map(ShiftInvoice::cashAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new ShiftSummary(shift, invoices, revenue, cashRevenue);
     }
 

@@ -14,7 +14,7 @@ import pos.repository.InvoiceSearchRepository;
 public class InvoiceSearchService {
     public static final int PAGE_SIZE = 20;
     private static final Set<String> READER_ROLES = Set.of("CASHIER", "MANAGER", "ADMIN");
-    private static final Set<String> METHODS = Set.of("", "CASH", "BANK_TRANSFER");
+    private static final Set<String> METHODS = Set.of("", "CASH", "BANK_TRANSFER", "EXCHANGE");
     private static final Set<String> STATUSES = Set.of("", "ISSUED", "VOID");
     private final AccountRepository accounts;
     private final InvoiceSearchRepository invoices;

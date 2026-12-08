@@ -144,7 +144,8 @@ public class PosRepository {
     @Transactional(readOnly = true)
     public List<ShiftInvoice> completedShiftInvoices(long shiftId, long accountId) {
         return query("""
-                select i, p.method
+                select i, p.method, case when p.method = 'CASH' then i.totalAmount
+                    when p.method = 'EXCHANGE' then p.amountDue else 0 end
                 from InvoiceEntity i, PaymentEntity p, OrderEntity o, ShiftEntity s, EmployeeEntity e
                 where i.paymentId = p.id and p.orderId = o.id and i.orderId = o.id
                   and o.shiftId = s.id and s.employeeId = e.id
@@ -157,7 +158,7 @@ public class PosRepository {
                     var invoice = (InvoiceEntity) values[0];
                     return new ShiftInvoice(invoice.getId(), invoice.getInvoiceNo(),
                             invoice.getCashierNameSnapshot(), invoice.getIssuedAt(),
-                            invoice.getTotalAmount(), (String) values[1]);
+                            invoice.getTotalAmount(), (String) values[1], (BigDecimal) values[2]);
                 }).toList();
     }
     public Optional<Map<String, Object>> shift(long id) {
@@ -197,9 +198,25 @@ public class PosRepository {
                 from RefundPaymentEntity p, ReturnReceiptEntity r, ShiftEntity s, EmployeeEntity e
                 where p.returnReceiptId = r.id and p.shiftId = s.id and s.employeeId = e.id
                   and s.id = :shiftId and s.status = 'OPEN' and e.accountId = :accountId
-                  and p.confirmedBy = :accountId and r.status = 'COMPLETED'
+                  and r.status = 'COMPLETED'
                   and p.status = 'SUCCESS' and p.method = 'CASH'
                 """, BigDecimal.class, "shiftId", shiftId, "accountId", accountId).getSingleResult();
+    }
+    public boolean returnNeedsBankResolution(long shiftId) {
+        return !query("""
+                select r.id from ReturnReceiptEntity r where r.shiftId = :shift
+                    and r.status in ('BANK_PENDING', 'BANK_PAID')
+                """, Long.class, "shift", shiftId).setMaxResults(1).getResultList().isEmpty();
+    }
+
+    public BigDecimal pendingCashRefunds(long shiftId, long excludingReceipt) {
+        return query("""
+                select coalesce(sum(p.refundAmount), 0)
+                from RefundPaymentEntity p, ReturnReceiptEntity r
+                where p.returnReceiptId = r.id and p.shiftId = :shift and r.id <> :receipt
+                    and p.status = 'PENDING' and p.method = 'CASH'
+                    and r.status in ('BANK_PENDING', 'BANK_PAID')
+                """, BigDecimal.class, "shift", shiftId, "receipt", excludingReceipt).getSingleResult();
     }
     private Map<String, Object> productRow(ProductEntity p, UnitEntity u) {
         var result = map(p); result.put("unit_code", u.getCode()); result.put("unit_name", u.getName());
@@ -511,7 +528,19 @@ public class PosRepository {
                     result.put("cashier_name", i.getCashierNameSnapshot()); result.put("method", p.getMethod());
                     result.put("amount_received", p.getAmountReceived()); result.put("change_amount", p.getChangeAmount());
                     result.put("bank_reference", p.getBankReference()); result.put("confirmed_at", p.getConfirmedAt());
-                    result.put("payment_status", p.getStatus()); result.put("shift_id", values[2]); return result;
+                    result.put("payment_status", p.getStatus()); result.put("shift_id", values[2]);
+                    if ("EXCHANGE".equals(p.getMethod())) {
+                        query("""
+                                select x.credit, r.returnNo, source.invoiceNo
+                                from ExchangeSettlementEntity x, ReturnReceiptEntity r, InvoiceEntity source
+                                where x.invoiceId = :id and x.receiptId = r.id and source.id = r.invoiceId
+                                """, Object[].class, "id", id).getResultList().stream().findFirst().ifPresent(exchange -> {
+                            result.put("exchange_credit", exchange[0]);
+                            result.put("exchange_receipt_no", exchange[1]);
+                            result.put("exchange_source_invoice_no", exchange[2]);
+                        });
+                    }
+                    return result;
                 });
     }
 

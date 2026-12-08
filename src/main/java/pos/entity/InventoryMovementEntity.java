@@ -29,6 +29,9 @@ public class InventoryMovementEntity {
     @Column(name = "order_item_id")
     private Long orderItemId;
 
+    @Column(name = "return_item_id")
+    private Long returnItemId;
+
     @Column(name = "movement_type", nullable = false, length = 10)
     private String movementType;
 
@@ -82,6 +85,10 @@ public class InventoryMovementEntity {
 
     public void setOrderItemId(Long orderItemId) {
         this.orderItemId = orderItemId;
+    }
+
+    public void setReturnItemId(Long returnItemId) {
+        this.returnItemId = returnItemId;
     }
 
     public String getMovementType() {

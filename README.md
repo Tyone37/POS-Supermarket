@@ -16,6 +16,7 @@ Production code không dùng JdbcClient, JdbcTemplate hoặc SQL native.
 
 Dùng MySQL >= 8.0.16. Với DB rỗng, áp `database/schema.sql` rồi `database/seed.sql`.
 Với DB cũ, rà soát/sao lưu rồi áp `database/migrations/001-sprint-1.sql` theo hướng dẫn trong file; không chạy lại schema tạo bảng.
+Với DB Sprint 3 đang dùng, xem cách cập nhật và đối soát trong [hướng dẫn trả / đổi hàng](docs/returns-exchanges.md).
 Seed bổ sung danh mục mặc định UNCLASSIFIED/CAI. `database/dev-sample-data.sql` là dữ liệu demo riêng, không phải migration và không dùng cho dữ liệu thật.
 
 JPA dùng `ddl-auto=validate`, `open-in-view=false`, JDBC timezone UTC. Không tự tạo/xóa/sửa schema hoặc tự chạy SQL init.

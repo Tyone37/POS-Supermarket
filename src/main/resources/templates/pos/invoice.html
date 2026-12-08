@@ -17,6 +17,8 @@
         Xem trước &amp; In lại
       </a>
       <a class="btn" th:href="@{/invoices}">Tra cứu hóa đơn</a>
+      <a th:if="${canCashier and invoice.status == 'ISSUED'}" class="btn"
+         th:href="@{/returns(invoiceNo=${invoice.invoice_no})}">Trả / đổi hàng</a>
       <a th:if="${canCashier}" class="btn primary" th:href="@{/sales}">Bán đơn mới</a>
     </div>
   </div>
@@ -36,7 +38,11 @@
       <dt>Thu ngân thực hiện:</dt>
       <dd><strong th:text="${invoice.cashier_name}">Thu ngân 1</strong></dd>
       <dt>Phương thức:</dt>
-      <dd th:text="${invoice.method == 'CASH' ? 'Tiền mặt' : 'Chuyển khoản QR'}">Tiền mặt</dd>
+      <dd th:text="${invoice.method == 'EXCHANGE' ? 'Đổi hàng' : (invoice.method == 'CASH' ? 'Tiền mặt' : 'Chuyển khoản QR')}">Tiền mặt</dd>
+      <dt th:if="${invoice['exchange_source_invoice_no'] != null}">Hóa đơn gốc:</dt>
+      <dd th:if="${invoice['exchange_source_invoice_no'] != null}" th:text="${invoice['exchange_source_invoice_no']}"></dd>
+      <dt th:if="${invoice['exchange_receipt_no'] != null}">Phiếu đổi:</dt>
+      <dd th:if="${invoice['exchange_receipt_no'] != null}" th:text="${invoice['exchange_receipt_no']}"></dd>
       <dt th:if="${invoice.bank_reference != null}">Mã GD ngân hàng:</dt>
       <dd th:if="${invoice.bank_reference != null}" th:text="${invoice.bank_reference}"></dd>
       <dt>Trạng thái hóa đơn:</dt>
@@ -77,8 +83,11 @@
       <dd class="number" style="color: var(--success);"><span class="money-value" th:text="'- ' + ${#numbers.formatDecimal(invoice.discount_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></dd>
       <dt><strong>TỔNG THANH TOÁN:</strong></dt>
       <dd class="number"><strong style="font-size: 15px; color: var(--primary);"><span class="money-value" th:text="${#numbers.formatDecimal(invoice.total_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></strong></dd>
-      <dt>Tiền khách đưa:</dt>
-      <dd class="number"><span class="money-value" th:text="${#numbers.formatDecimal(invoice.amount_received,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></dd>
+      <dt th:if="${invoice['exchange_credit'] != null}">Giá trị hàng trả dùng thanh toán</dt>
+      <dd class="number" th:if="${invoice['exchange_credit'] != null}"><span class="money-value"
+           th:text="${#numbers.formatDecimal(invoice['exchange_credit'],1,'POINT',2,'COMMA')}"></span><span class="currency-unit">VNĐ</span></dd>
+      <dt th:text="${invoice.method == 'EXCHANGE' ? 'Tiền mặt khách trả thêm' : 'Tiền khách đưa:'}"></dt>
+      <dd class="number"><span class="money-value" th:text="${#numbers.formatDecimal(invoice.amount_received,1,'POINT',invoice.method == 'EXCHANGE' ? 2 : 0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></dd>
       <dt>Tiền thừa trả khách:</dt>
       <dd class="number" style="color: var(--primary); font-weight: 700;"><span class="money-value" th:text="${#numbers.formatDecimal(invoice.change_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></dd>
     </dl>

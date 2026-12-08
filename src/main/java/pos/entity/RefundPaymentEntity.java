@@ -43,4 +43,46 @@ public class RefundPaymentEntity {
 
     @Column(name = "completed_at", columnDefinition = "datetime(3)")
     private Timestamp completedAt;
+
+    @Column(name = "bank_reference", length = 100)
+    private String bankReference;
+    @Column(name = "bank_reference_required", nullable = false)
+    private boolean bankReferenceRequired;
+    @Column(name = "authorized_by")
+    private Long authorizedBy;
+    @Column(name = "released_by")
+    private Long releasedBy;
+
+    protected RefundPaymentEntity() { }
+
+    public RefundPaymentEntity(long receiptId, long shiftId, String method, BigDecimal amount,
+                               String key, Timestamp now) {
+        this.returnReceiptId = receiptId;
+        this.shiftId = shiftId;
+        this.method = method;
+        this.bankReferenceRequired = "BANK_TRANSFER".equals(method);
+        this.refundAmount = amount;
+        this.idempotencyKey = key;
+        this.createdAt = now;
+        this.status = "PENDING";
+    }
+
+    public void confirm(long actor, String reference, Timestamp now) {
+        status = "SUCCESS";
+        confirmedBy = actor;
+        bankReference = reference;
+        completedAt = now;
+    }
+
+    public void authorize(long manager) {
+        authorizedBy = manager;
+    }
+
+    public void fail(long actor, Timestamp now) {
+        status = "FAILED";
+        releasedBy = actor;
+        completedAt = now;
+    }
+
+    public String bankReference() { return bankReference; }
 }

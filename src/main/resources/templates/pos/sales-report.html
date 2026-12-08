@@ -34,6 +34,14 @@
             <p class="value number" id="report-revenue" th:text="${#numbers.formatDecimal(totals.revenue,1,'POINT',2,'COMMA')} + ' ₫'"></p>
             <p class="note">Tiền bán hàng sau giảm, chưa trừ trả hàng và hoàn tiền</p>
           </article>
+          <article class="card stat">
+            <h2 class="label">Số hóa đơn</h2>
+            <p class="value number" id="report-count" th:text="${totals.invoiceCount}"></p>
+          </article>
+          <article class="card stat">
+            <h2 class="label">Giá trị trung bình mỗi hóa đơn</h2>
+            <p class="value number" id="report-average" th:text="${#numbers.formatDecimal(totals.averageInvoiceValue,1,'POINT',2,'COMMA')} + ' ₫'"></p>
+          </article>
         </section>
         <section class="card empty" th:if="${totals.invoiceCount == 0}">
           <h2>Không có hóa đơn hoàn tất trong kỳ</h2>

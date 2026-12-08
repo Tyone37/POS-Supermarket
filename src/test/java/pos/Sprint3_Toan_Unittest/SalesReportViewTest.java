@@ -1,4 +1,4 @@
-package pos.controller;
+package pos.Sprint3_Toan_Unittest;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import pos.config.PosTime;
 import pos.config.SecurityConfig;
+import pos.controller.SalesReportController;
+import pos.controller.UiViewAdvice;
 import pos.dto.SalesReport;
 import pos.entity.Account;
 import pos.repository.AccountRepository;

@@ -1,4 +1,4 @@
-package pos.controller;
+package pos.Sprint3_Toan_Unittest;
 
 import java.time.LocalDate;
 import java.util.stream.Stream;
@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.ui.ExtendedModelMap;
+import pos.controller.SalesReportController;
 import pos.service.SalesReportService;
 
 import static org.assertj.core.api.Assertions.assertThat;

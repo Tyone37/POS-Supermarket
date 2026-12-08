@@ -1,4 +1,4 @@
-package pos.service;
+package pos.Sprint3_Toan_Unittest;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import pos.dto.SalesReport;
 import pos.repository.SalesReportRepository;
+import pos.service.SalesReportService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;

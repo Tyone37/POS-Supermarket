@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/pos :: head('Báo cáo doanh thu')}"></head>
+<body class="pos-app">
+<a class="skip" href="#main-content">Đến nội dung chính</a>
+<div class="frame">
+  <aside th:replace="~{layout/pos :: sidebar}"></aside>
+  <button class="nav-scrim" type="button" data-close-menu aria-label="Đóng menu"></button>
+  <div class="workspace">
+    <header th:replace="~{layout/pos :: header}"></header>
+    <main class="page stack" id="main-content" tabindex="-1" data-current-page="reports">
+      <div class="pagehead">
+        <h1>Báo cáo doanh thu</h1>
+      </div>
+      <div th:replace="~{layout/pos :: feedback}"></div>
+      <section class="card" aria-label="Kỳ báo cáo">
+        <form method="get" th:action="@{/reports}" class="filters report-filters">
+          <div class="field">
+            <label for="report-from">Từ ngày</label>
+            <input id="report-from" name="from" type="date" th:value="${from}" max="9999-12-31" required>
+          </div>
+          <div class="field">
+            <label for="report-to">Đến hết ngày</label>
+            <input id="report-to" name="to" type="date" th:value="${to}" max="9999-12-31" required>
+          </div>
+          <button class="btn primary" type="submit">Áp dụng</button>
+        </form>
+        <p class="muted">Theo giờ Việt Nam. Để xem một ngày, chọn cùng ngày ở hai ô.</p>
+      </section>
+      <section class="card empty" th:if="${emptyPeriod}">
+        <h2>Không có hóa đơn hoàn tất trong kỳ</h2>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+</body>
+</html>

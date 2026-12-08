@@ -1,0 +1,58 @@
+package pos.controller;
+
+import jakarta.servlet.http.HttpServletResponse;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import pos.config.PosTime;
+import pos.service.SalesReportService;
+
+@Controller
+public class SalesReportController {
+    private final SalesReportService reports;
+
+    public SalesReportController(SalesReportService reports) {
+        this.reports = reports;
+    }
+
+    @GetMapping("/reports")
+    public String summary(@RequestParam(required = false) String from, @RequestParam(required = false) String to,
+                          Model model, HttpServletResponse response) {
+        if (from == null && to == null) {
+            from = LocalDate.now(PosTime.BUSINESS_ZONE).toString();
+            to = from;
+        }
+        model.addAttribute("canCashier", false);
+        model.addAttribute("canManager", true);
+        model.addAttribute("canAdmin", false);
+        model.addAttribute("from", from);
+        model.addAttribute("to", to);
+        try {
+            LocalDate start = parseDate(from);
+            LocalDate end = parseDate(to);
+            if (start.isAfter(end)) {
+                return invalid(model, response, "Ngày bắt đầu phải bằng hoặc trước ngày kết thúc.");
+            }
+            model.addAttribute("emptyPeriod", reports.isEmpty(start, end));
+        } catch (DateTimeParseException exception) {
+            return invalid(model, response, "Vui lòng nhập đủ hai ngày hợp lệ.");
+        }
+        return "pos/sales-report";
+    }
+
+    private LocalDate parseDate(String value) {
+        if (value == null || !value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") || value.startsWith("0000")) {
+            throw new DateTimeParseException("Invalid report date", value == null ? "" : value, 0);
+        }
+        return LocalDate.parse(value);
+    }
+
+    private String invalid(Model model, HttpServletResponse response, String message) {
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+        model.addAttribute("error", message);
+        return "pos/sales-report";
+    }
+}

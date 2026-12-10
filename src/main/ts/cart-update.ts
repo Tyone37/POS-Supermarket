@@ -18,16 +18,25 @@
     const feedback = page.querySelector<HTMLElement>('[data-cart-feedback] .notice');
     root.querySelector('[data-cart-feedback]')?.replaceChildren();
     if (feedback?.textContent?.trim()) {
-      message(feedback.textContent.trim(), feedback.classList.contains('danger') ? 'danger' : 'warning');
+      const variant = feedback.classList.contains('danger') ? 'danger'
+        : feedback.classList.contains('success') ? 'success' : 'warning';
+      message(feedback.textContent.trim(), variant);
     }
-    const scrollTop = current.querySelector('.cart-items')?.scrollTop ?? 0;
+    const scrollTop = current.querySelector('.cart-body')?.scrollTop ?? 0;
     current.replaceChildren(...Array.from(next.childNodes));
-    const items = current.querySelector('.cart-items');
-    if (items) items.scrollTop = scrollTop;
+    const cartBody = current.querySelector('.cart-body');
+    if (cartBody) cartBody.scrollTop = scrollTop;
     current.querySelectorAll<HTMLImageElement>('img[src$="product-placeholder.svg"]').forEach(image => {
       const match = Array.from(root.querySelectorAll<HTMLImageElement>('.product-art img')).find(product => product.alt === image.alt);
       if (match) image.src = match.src;
     });
+    const posWindow = window as unknown as {
+      posUi?: { decorateProductImages?: (scope?: ParentNode) => void; enhancePasswordInputs?: (scope?: ParentNode) => void };
+      enhancePosSelects?: (scope?: ParentNode) => void;
+    };
+    posWindow.posUi?.decorateProductImages?.(current);
+    posWindow.posUi?.enhancePasswordInputs?.(current);
+    posWindow.enhancePosSelects?.(current);
     return true;
   };
   root.addEventListener('click', event => {

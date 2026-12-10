@@ -40,7 +40,7 @@ class Scrum26PhanQuyenTest extends SecurityTestSupport {
         mvc.perform(get("/").with(user("manager").roles("MANAGER")))
                 .andExpect(redirectedUrl("/workspace/manager"));
         mvc.perform(get("/workspace/manager").with(user("manager").roles("MANAGER")))
-                .andExpect(redirectedUrl("/products"));
+                .andExpect(redirectedUrl("/dashboard"));
     }
 
     @Test

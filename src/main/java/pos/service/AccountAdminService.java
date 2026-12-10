@@ -65,6 +65,9 @@ public class AccountAdminService {
             throw new BusinessException("Không thể tự khóa tài khoản đang sử dụng.");
         }
         db.accountById(target).orElseThrow(() -> new BusinessException("Tài khoản không tồn tại."));
+        if (db.accountHasOpenShift(target)) {
+            throw new BusinessException("Không thể khóa tài khoản đang có ca làm việc chưa kết thúc.");
+        }
         db.lockAccount(target, PosSupport.now());
     }
 }

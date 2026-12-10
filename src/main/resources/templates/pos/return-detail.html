@@ -27,6 +27,12 @@
           <dt>Thu ngân</dt><dd th:text="${receipt.cashierName}"></dd>
           <dt>Phiên bản</dt><dd th:text="${receipt.version}"></dd>
           <dt>Lý do</dt><dd th:text="${receipt.reason}"></dd>
+          <dt th:if="${state == 'REJECTED'}">Lý do từ chối</dt>
+          <dd th:if="${state == 'REJECTED'}" th:text="${receipt.rejectionReason}"></dd>
+          <dt th:if="${state == 'REJECTED'}">Quản lý đã từ chối</dt>
+          <dd th:if="${state == 'REJECTED'}" th:text="${receipt.rejectedByName}"></dd>
+          <dt th:if="${state == 'REJECTED'}">Thời gian từ chối</dt>
+          <dd th:if="${state == 'REJECTED'}" th:text="${@posTime.format(receipt.rejectedAt)}"></dd>
           <dt th:if="${receipt.managerName != null}">Quản lý đã duyệt phiên bản này</dt>
           <dd th:if="${receipt.managerName != null}" th:text="${receipt.managerName}"></dd>
           <dt th:if="${receipt.bankReference != null}">Mã giao dịch hoàn khoản</dt>
@@ -87,6 +93,16 @@
           <input type="hidden" name="version" th:value="${receipt.version}">
           <button class="btn primary" type="submit">Duyệt phiên bản này</button>
         </form>
+        <details class="return-rejection">
+          <summary class="btn">Từ chối</summary>
+          <form class="formgrid" th:action="@{/returns/approvals/{invoice}/{id}/reject(invoice=${receipt.invoiceId},id=${receipt.id})}" method="post">
+            <input type="hidden" name="version" th:value="${receipt.version}">
+            <label class="field span2">Lý do từ chối
+              <textarea name="rejectionReason" rows="3" maxlength="255" required></textarea>
+            </label>
+            <div class="span2 actions"><button class="btn danger" type="submit">Xác nhận từ chối</button></div>
+          </form>
+        </details>
       </section>
 
       <section class="card" th:if="${canManager and state == 'BANK_PENDING'}">

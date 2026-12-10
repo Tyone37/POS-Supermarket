@@ -37,7 +37,7 @@ public class ReturnReceiptEntity {
     // Older receipt stubs have no workflow metadata.
     @Column(name = "request_key", length = 64)
     private String requestKey;
-    @Column(name = "request_fingerprint", length = 64)
+    @Column(name = "request_fingerprint", length = 64, columnDefinition = "char(64)")
     private String requestFingerprint;
     @Column(name = "cashier_id")
     private Long cashierId;
@@ -53,6 +53,12 @@ public class ReturnReceiptEntity {
     private Long approvedBy;
     @Column(name = "approved_at", columnDefinition = "datetime(3)")
     private Timestamp approvedAt;
+    @Column(name = "rejected_by")
+    private Long rejectedBy;
+    @Column(name = "rejected_at", columnDefinition = "datetime(3)")
+    private Timestamp rejectedAt;
+    @Column(name = "rejection_reason", length = 255)
+    private String rejectionReason;
     @Column(name = "return_amount", nullable = false, precision = 18, scale = 2)
     private BigDecimal returnAmount;
     @Column(name = "bank_funding_amount", nullable = false, precision = 18, scale = 2)
@@ -95,6 +101,13 @@ public class ReturnReceiptEntity {
     public void bankPaid() { status = Status.BANK_PAID.name(); }
     public void cancel() { status = Status.CANCELLED.name(); }
 
+    public void reject(long manager, Timestamp now, String reason) {
+        status = Status.REJECTED.name();
+        rejectedBy = manager;
+        rejectedAt = now;
+        rejectionReason = reason;
+    }
+
     public void complete(Timestamp now) {
         status = Status.COMPLETED.name();
         completedAt = now;
@@ -111,6 +124,9 @@ public class ReturnReceiptEntity {
     public int version() { return version; }
     public Integer approvedVersion() { return approvedVersion; }
     public Long approvedBy() { return approvedBy; }
+    public Long rejectedBy() { return rejectedBy; }
+    public Timestamp rejectedAt() { return rejectedAt; }
+    public String rejectionReason() { return rejectionReason; }
     public BigDecimal returnAmount() { return returnAmount; }
     public BigDecimal bankFunding() { return bankFunding; }
     public BigDecimal replacementTotal() { return replacementTotal; }

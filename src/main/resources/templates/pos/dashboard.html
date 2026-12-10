@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/pos :: head('Tổng quan vận hành')}"></head>
+<body class="pos-app">
+<a class="skip" href="#main-content">Đến nội dung chính</a>
+<div class="frame">
+  <aside th:replace="~{layout/pos :: sidebar}"></aside>
+  <button class="nav-scrim" type="button" data-close-menu aria-label="Đóng menu"></button>
+  <div class="workspace">
+    <header th:replace="~{layout/pos :: header}"></header>
+    <main class="page stack" id="main-content" tabindex="-1" data-current-page="dashboard">
+      <div class="pagehead">
+        <div><h1>Tổng quan vận hành</h1><p th:text="${#temporals.format(overview.today, 'dd/MM/yyyy')}"></p></div>
+        <a class="btn primary" th:href="@{/reports(from=${overview.from},to=${overview.today})}">Xem báo cáo</a>
+      </div>
+      <section class="stats" aria-label="Chỉ số hôm nay">
+        <article class="card stat featured">
+          <h2 class="label">Doanh thu hôm nay</h2>
+          <p class="value number" th:text="${#strings.replace(#numbers.formatDecimal(overview.todayTotals.revenue,1,'POINT',2,'COMMA'), ',00', '')} + ' ₫'"></p>
+          <p class="note">Sau giảm giá, trước hoàn tiền</p>
+        </article>
+        <article class="card stat">
+          <h2 class="label">Hóa đơn hoàn tất hôm nay</h2>
+          <p class="value number" th:text="${overview.todayTotals.invoiceCount}"></p>
+        </article>
+        <article class="card stat">
+          <h2 class="label">Giá trị trung bình hôm nay</h2>
+          <p class="value number" th:text="${#strings.replace(#numbers.formatDecimal(overview.todayTotals.averageInvoiceValue,1,'POINT',2,'COMMA'), ',00', '')} + ' ₫'"></p>
+        </article>
+        <article class="card stat">
+          <h2 class="label">Ca đang mở</h2>
+          <p class="value number" th:text="${overview.openShifts}"></p>
+          <a class="link" th:href="@{/shifts/history(status='OPEN')}">Xem các ca</a>
+        </article>
+      </section>
+      <section th:replace="~{layout/revenue-chart :: chart(${overview.week}, 'Doanh thu 7 ngày gần nhất')}"></section>
+      <section class="card empty" th:if="${overview.week.totals.invoiceCount == 0}">
+        <h2>Chưa có doanh thu trong 7 ngày gần nhất</h2>
+      </section>
+      <section class="card table-card" aria-labelledby="recent-invoices-title">
+        <div class="cardhead">
+          <div><h2 id="recent-invoices-title">Hóa đơn gần đây</h2><p>Hóa đơn hoàn tất trong 7 ngày gần nhất</p></div>
+          <a class="link" th:href="@{/invoices}">Tra cứu hóa đơn</a>
+        </div>
+        <p class="empty" th:if="${overview.recentInvoices.isEmpty()}">Chưa có hóa đơn trong kỳ.</p>
+        <div class="tablewrap" th:unless="${overview.recentInvoices.isEmpty()}">
+          <table>
+            <thead><tr><th scope="col">Mã hóa đơn</th><th scope="col">Thời gian</th><th scope="col">Thu ngân</th><th scope="col">Tổng tiền</th></tr></thead>
+            <tbody>
+              <tr th:each="row : ${overview.recentInvoices}">
+                <td data-label="Mã hóa đơn"><a class="cell-link" th:href="@{/invoices/{id}(id=${row.id})}" th:text="${row.invoiceNo}"></a></td>
+                <td data-label="Thời gian" th:text="${@posTime.format(row.issuedAt)}"></td>
+                <td data-label="Thu ngân" th:text="${row.cashierName}"></td>
+                <td class="number" data-label="Tổng tiền" th:text="${#strings.replace(#numbers.formatDecimal(row.totalAmount,1,'POINT',2,'COMMA'), ',00', '')} + ' ₫'"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <div class="columns">
+        <section class="card">
+          <div class="cardhead"><div><h2>Sản phẩm bán nhiều</h2><p>Theo số lượng trong 7 ngày gần nhất</p></div></div>
+          <p class="muted" th:if="${overview.topProducts.isEmpty()}">Chưa có sản phẩm bán trong kỳ.</p>
+          <div class="kv" th:each="product : ${overview.topProducts}">
+            <span th:text="${product.productName}"></span>
+            <strong class="number" th:text="${product.quantity.stripTrailingZeros().toPlainString()}"></strong>
+          </div>
+        </section>
+        <section class="card">
+          <div class="cardhead">
+            <div><h2>Sản phẩm tồn thấp</h2><p>Sản phẩm đang bán còn dưới 10 đơn vị</p></div>
+            <a class="link" th:href="@{/products}">Xem sản phẩm</a>
+          </div>
+          <p class="muted" th:if="${overview.lowStock.isEmpty()}">Chưa có sản phẩm tồn thấp.</p>
+          <div class="kv" th:each="stock : ${overview.lowStock}">
+            <span th:text="${stock.name}"></span>
+            <strong class="number" th:text="${stock.quantity.stripTrailingZeros().toPlainString() + ' ' + stock.unit}"></strong>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+<script type="module" th:if="${overview.week.totals.invoiceCount > 0}" th:src="@{/js/revenue-chart.js}"></script>
+</body>
+</html>

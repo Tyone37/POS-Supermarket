@@ -9,7 +9,7 @@
 | SCRUM-55 / US-BC-03 | AC1–AC3: doanh thu và số hóa đơn đến từ cùng truy vấn. Service chia trung bình đến 2 chữ số thập phân, làm tròn `HALF_UP` và trả 0 khi không có hóa đơn. | `SalesReportServiceTest`, `SalesReportViewTest` |
 | SCRUM-58 / US-BC-06 | AC1, AC3: danh sách và tổng dùng cùng điều kiện, kỳ và giao dịch đọc; tổng áp dụng cho toàn bộ trang kết quả. AC2: dùng chi tiết hóa đơn hiện có. AC4: Spring Security chỉ cho `MANAGER` vào hai URL báo cáo. | `SalesReportServiceTest`, `SalesReportViewTest`, kiểm thử chi tiết hóa đơn Sprint 2 |
 
-Các test báo cáo của Toàn nằm trong [Sprint3_Toan_Unittest](java/pos/Sprint3_Toan_Unittest), gồm 415 lượt unit test và 11 lượt kiểm thử MVC.
+Các test báo cáo của Toàn nằm trong [Sprint3_Toan_Unittest](java/pos/Sprint3_Toan_Unittest). Báo cáo Dev ghi 320 lượt unit test theo JUnit, gồm 83 cho SCRUM-53, 78 cho SCRUM-54 (gồm 3 ca kiểm tra số liệu biểu đồ), 82 cho SCRUM-55 và 77 cho SCRUM-58. Các ca dùng chung được tính một lần. Thư mục còn có 18 lượt kiểm thử MVC.
 
 Chạy riêng toàn bộ nhóm từ thư mục gốc dự án bằng PowerShell:
 

@@ -62,6 +62,24 @@ public class ReturnService {
         this.clock = clock;
     }
 
+    public record ReplacementSuggestion(String code, String name, String imageUrl) { }
+
+    @Transactional(readOnly = true)
+    public List<ReplacementSuggestion> suggestReplacements(String username, String query) {
+        cashier(username, false);
+        String term = PosSupport.normalized(query);
+        if (term.isBlank() || term.length() > 200) return List.of();
+        return pos.products(null).stream()
+                .filter(row -> "ACTIVE".equals(row.get("status")))
+                .filter(row -> PosSupport.normalized((String) row.get("name")).contains(term)
+                        || PosSupport.normalized((String) row.get("code")).contains(term)
+                        || PosSupport.normalized((String) row.get("barcode")).contains(term))
+                .limit(8)
+                .map(row -> new ReplacementSuggestion((String) row.get("code"), (String) row.get("name"),
+                        (String) row.get("image_url")))
+                .toList();
+    }
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Returns.Lookup lookup(String username, String number) {
         cashier(username, false);
@@ -188,6 +206,18 @@ public class ReturnService {
                 returns.openRefund(receipt, CASH, settlement.cashRefund(), now);
             }
         }
+    }
+
+    public void reject(String username, long invoiceId, long receiptId, Integer version, String reason) {
+        String rejectionReason = PosSupport.text(reason, "Lý do từ chối", 255);
+        lockInvoice(invoiceId);
+        long actor = manager(username, true);
+        var receipt = receipt(invoiceId, receiptId);
+        requireVersion(receipt, version);
+        if (receipt.status() != DRAFT) {
+            throw new BusinessException("Chỉ có thể từ chối phiếu đang chờ duyệt.");
+        }
+        receipt.reject(actor, now(), rejectionReason);
     }
 
     public void confirmBank(String username, long invoiceId, long receiptId, Integer version,
@@ -482,12 +512,14 @@ public class ReturnService {
     private Returns.Receipt summary(ReturnReceiptEntity receipt) {
         long id = receipt.getId();
         String manager = receipt.approvedBy() == null ? null : returns.name(receipt.approvedBy());
+        String rejectedByName = receipt.rejectedBy() == null ? null : returns.name(receipt.rejectedBy());
         var replacement = returns.exchange(id).map(exchange -> exchange.invoiceId()).orElse(null);
         var reference = returns.bankRefund(id).map(RefundPaymentEntity::bankReference).orElse(null);
         return new Returns.Receipt(id, receipt.invoiceId(), returns.invoiceNumber(receipt.invoiceId()), receipt.number(),
                 returns.name(receipt.cashierId()), receipt.version(), receipt.status(), receipt.reason(),
                 receipt.returnAmount(), receipt.replacementTotal(), settlement(receipt), replacement,
-                receipt.approvedBy(), manager, reference, receipt.completedAt());
+                receipt.approvedBy(), manager, reference, receipt.completedAt(),
+                receipt.rejectionReason(), rejectedByName, receipt.rejectedAt());
     }
 
     private long openShiftForNewDraft(long cashier) {

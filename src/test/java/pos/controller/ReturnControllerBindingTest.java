@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
@@ -66,6 +67,26 @@ class ReturnControllerBindingTest {
                 new Account(1L, "cashier", "unused", "Thu ngân", "CASHIER", "ACTIVE", Set.of())));
         when(accounts.findByUsername("manager")).thenReturn(Optional.of(
                 new Account(2L, "manager", "unused", "Quản lý", "MANAGER", "ACTIVE", Set.of())));
+    }
+
+    @Test
+    void cashierCanRequestReplacementNamesAndCodes() throws Exception {
+        when(returns.suggestReplacements("cashier", "chocopie")).thenReturn(List.of(
+                new ReturnService.ReplacementSuggestion("SP-080", "Bánh Chocopie", null)));
+
+        mvc.perform(get("/returns/replacement-products").param("q", "chocopie")
+                        .with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Bánh Chocopie"))
+                .andExpect(jsonPath("$[0].code").value("SP-080"));
+    }
+
+    @Test
+    void managerCannotUseCashierReplacementSearch() throws Exception {
+        mvc.perform(get("/returns/replacement-products").param("q", "chocopie")
+                        .with(user("manager").roles("MANAGER")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(returns);
     }
 
     @Test
@@ -148,12 +169,41 @@ class ReturnControllerBindingTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"/returns/approvals/41/12/approve,cashier,CASHIER", "/returns/41/12/complete,manager,MANAGER"})
+    @CsvSource({"/returns/approvals/41/12/approve,cashier,CASHIER", "/returns/41/12/complete,manager,MANAGER",
+            "/returns/approvals/41/12/reject,cashier,CASHIER"})
     void forbidsActionsOutsideTheAuthenticatedRole(String path, String username, String role) throws Exception {
         mvc.perform(post(path).with(user(username).roles(role)).with(csrf()).param("version", "3"))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(returns);
+    }
+
+    @Test
+    void managerCanRejectCurrentDraftWithReason() throws Exception {
+        String path = "/returns/approvals/41/12";
+        when(returns.detail("manager", INVOICE_ID, RECEIPT_ID, true))
+                .thenReturn(detail(Returns.Status.DRAFT, false, false));
+
+        mvc.perform(get(path).with(user("manager").roles("MANAGER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"/returns/approvals/41/12/reject\"")))
+                .andExpect(content().string(containsString("name=\"rejectionReason\"")));
+        mvc.perform(post(path + "/reject").with(user("manager").roles("MANAGER")).with(csrf())
+                        .param("version", "3").param("rejectionReason", "Hộp đã mở"))
+                .andExpect(redirectedUrl(path));
+        verify(returns).reject("manager", INVOICE_ID, RECEIPT_ID, 3, "Hộp đã mở");
+    }
+
+    @Test
+    void cashierSeesRejectionReasonWithoutCompletionControls() throws Exception {
+        when(returns.detail("cashier", INVOICE_ID, RECEIPT_ID, false))
+                .thenReturn(detail(Returns.Status.REJECTED, false, false));
+
+        mvc.perform(get(DETAIL_PATH).with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Đã từ chối")))
+                .andExpect(content().string(containsString("Hộp đã mở")))
+                .andExpect(content().string(not(containsString("action=\"/returns/41/12/complete\""))));
     }
 
     @Test
@@ -216,7 +266,10 @@ class ReturnControllerBindingTest {
                 status, REASON, new BigDecimal("50000"), new BigDecimal("70000"), settlement,
                 status == Returns.Status.COMPLETED ? 99L : null, 2L, "Quản lý",
                 status == Returns.Status.COMPLETED ? "BANK-REF-12" : null,
-                status == Returns.Status.COMPLETED ? Timestamp.from(Instant.parse("2026-12-08T04:00:00Z")) : null);
+                status == Returns.Status.COMPLETED ? Timestamp.from(Instant.parse("2026-12-08T04:00:00Z")) : null,
+                status == Returns.Status.REJECTED ? "Hộp đã mở" : null,
+                status == Returns.Status.REJECTED ? "Quản lý" : null,
+                status == Returns.Status.REJECTED ? Timestamp.from(Instant.parse("2026-12-08T04:00:00Z")) : null);
         return new Returns.Detail(receipt,
                 List.of(new Returns.ReturnLine(original, new BigDecimal("2"), new BigDecimal("50000"))),
                 List.of(new Returns.Replacement(22, "SP-42", "Bánh quy", "8938505977102", "Hộp",

@@ -57,7 +57,7 @@
     request?.abort();
     return ++revision;
   };
-  const search = async (url: URL, current: number): Promise<void> => {
+  const search = async (url: URL, current: number, restorePageFocus = false): Promise<void> => {
     request = new AbortController();
     results.setAttribute('aria-busy', 'true');
     status.textContent = 'Đang tìm sản phẩm…';
@@ -75,6 +75,9 @@
       if (!next) throw new Error('Missing results');
       results.replaceChildren(...Array.from(next.childNodes));
       decorateProductImages(results);
+      if (restorePageFocus && document.activeElement === document.body) {
+        results.querySelector<HTMLElement>('.product-page-number')?.focus({preventScroll: true});
+      }
       const count = results.querySelectorAll('.product-card').length;
       status.textContent = count ? `Đang hiển thị ${count} sản phẩm phù hợp.` : 'Không tìm thấy sản phẩm phù hợp.';
       form.querySelectorAll<HTMLButtonElement>('.chip').forEach(button => {
@@ -112,9 +115,22 @@
     void search(queryUrl(), invalidate());
   });
   results.addEventListener('click', event => {
-    const link = (event.target as Element).closest<HTMLAnchorElement>('nav a');
-    if (!link || (event as MouseEvent).ctrlKey || (event as MouseEvent).metaKey || (event as MouseEvent).shiftKey) return;
+    const link = (event.target as Element).closest<HTMLAnchorElement>('.product-pagination a');
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    void search(new URL(link.href), invalidate());
+    const url = new URL(link.href);
+    const query = queryUrl();
+    if (results.getAttribute('aria-busy') === 'true' ||
+        (url.searchParams.get('q') ?? '').trim() !== (query.searchParams.get('q') ?? '') ||
+        (url.searchParams.get('category') ?? '') !== (query.searchParams.get('category') ?? '')) return;
+    void search(url, invalidate(), results.contains(document.activeElement));
+  });
+  document.addEventListener('keydown', event => {
+    if ((event.key !== 'F1' && event.key !== 'F2') || event.defaultPrevented || event.ctrlKey ||
+        event.metaKey || event.altKey || event.shiftKey || document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    const selector = event.key === 'F1' ? 'a.product-page-prev' : 'a.product-page-next';
+    results.querySelector<HTMLAnchorElement>(selector)?.click();
   });
 })();

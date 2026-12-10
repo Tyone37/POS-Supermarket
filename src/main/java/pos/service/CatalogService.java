@@ -30,6 +30,17 @@ public class CatalogService {
         return search(query, category, selling, 0).stream().limit(selling ? 20 : 100).toList();
     }
 
+    public List<Map<String, Object>> searchByStatus(String query, Long category, String status) {
+        String term = PosSupport.normalized(query);
+        String statusFilter = status == null ? "" : status.strip();
+        return db.products(category).stream()
+                .filter(row -> statusFilter.isEmpty() || statusFilter.equals(row.get("status")))
+                .filter(row -> PosSupport.normalized(row.get("name").toString()).contains(term)
+                        || PosSupport.normalized(row.get("code").toString()).contains(term)
+                        || PosSupport.normalized(row.get("barcode").toString()).contains(term))
+                .limit(100).toList();
+    }
+
     public List<Map<String, Object>> search(String query, Long category, boolean selling, int page) {
         String term = PosSupport.normalized(query);
         return db.products(category).stream()
@@ -37,9 +48,13 @@ public class CatalogService {
                 .filter(row -> PosSupport.normalized(row.get("name").toString()).contains(term)
                         || (selling ? row.get("code").toString().equalsIgnoreCase(query == null ? "" : query.strip())
                             : PosSupport.normalized(row.get("code").toString()).contains(term)
-                                || row.get("barcode").toString().contains(term)))
+                                || PosSupport.normalized(row.get("barcode").toString()).contains(term)))
                 .skip(selling ? Math.max(0L, (long) page) * 20 : 0)
                 .limit(selling ? 21 : 100).toList();
+    }
+
+    public List<Map<String, Object>> allProducts() {
+        return db.products(null);
     }
 
     public List<Map<String, Object>> categories() { return db.categories(); }
@@ -53,9 +68,19 @@ public class CatalogService {
                 .filter(row -> term.isEmpty()
                         || PosSupport.normalized(row.get("name").toString()).contains(term)
                         || PosSupport.normalized(row.get("code").toString()).contains(term)
-                        || row.get("barcode").toString().contains(term))
+                        || PosSupport.normalized(row.get("barcode").toString()).contains(term))
                 .limit(100)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> stoppedProduct(long id) {
+        var product = db.product(id, false)
+                .orElseThrow(() -> new BusinessException("Chỉ được xóa sản phẩm đã ngừng bán."));
+        if (!"STOPPED".equals(product.get("status"))) {
+            throw new BusinessException("Chỉ được xóa sản phẩm đã ngừng bán.");
+        }
+        return product;
     }
 
     @Transactional
@@ -74,6 +99,13 @@ public class CatalogService {
         }
         if (db.productHasOrderItem(productId)) {
             throw new BusinessException("Không thể xóa sản phẩm đang có trong đơn hàng.");
+        }
+        if (db.productHasReturnReplacement(productId)) {
+            throw new BusinessException("Không thể xóa sản phẩm đang được tham chiếu trong phiếu đổi hàng.");
+        }
+        BigDecimal reserved = (BigDecimal) product.get("reserved_quantity");
+        if (reserved != null && reserved.signum() > 0) {
+            throw new BusinessException("Không thể xóa sản phẩm đang có số lượng giữ cho giao dịch.");
         }
         db.deleteProduct(productId);
     }

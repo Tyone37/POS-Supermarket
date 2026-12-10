@@ -59,8 +59,8 @@ public class ManagerOrderController {
     }
 
     private void validateDate(LocalDate date, String field, BindingResult errors) {
-        if (date != null && (date.getYear() < 1000 || date.getYear() > 9999)) {
-            errors.rejectValue(field, "orders.dateLimit", "Năm phải nằm trong khoảng 1000 đến 9999.");
+        if (date != null && (date.getYear() < 1000 || date.getYear() > 9998)) {
+            errors.rejectValue(field, "orders.dateLimit", "Năm phải nằm trong khoảng 1000 đến 9998.");
         }
     }
 

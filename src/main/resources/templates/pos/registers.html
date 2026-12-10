@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/pos :: head('Quản lý quầy bán hàng')}"></head>
+<body class="pos-app">
+<a class="skip" href="#main-content">Đến nội dung chính</a>
+<div class="frame">
+  <aside th:replace="~{layout/pos :: sidebar}"></aside>
+  <button class="nav-scrim" type="button" data-close-menu aria-label="Đóng menu"></button>
+  <div class="workspace">
+    <header th:replace="~{layout/pos :: header}"></header>
+    <main tabindex="-1" class="page" id="main-content" data-current-page="registers">
+      <div class="pagehead">
+        <div>
+          <div class="eyebrow">VẬN HÀNH QUẦY</div>
+          <h1>Quản lý quầy bán hàng</h1>
+          <p>Thêm mới, đổi tên và bật/tắt trạng thái hoạt động của các quầy thu ngân.</p>
+        </div>
+        <div class="actions">
+          <button class="btn primary" type="button" data-open-dialog="create-register">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Thêm quầy mới
+          </button>
+        </div>
+      </div>
+
+      <div th:replace="~{layout/pos :: feedback}"></div>
+
+      <div class="stats report-stats">
+        <article class="card stat featured">
+          <div class="label">Tổng số quầy</div>
+          <div class="value number"><span th:text="${totalRegisters}">0</span> <small>quầy</small></div>
+          <div class="note">Toàn bộ quầy đã khai báo trong hệ thống</div>
+        </article>
+        <article class="card stat">
+          <div class="label">Đang hoạt động</div>
+          <div class="value number"><span th:text="${activeRegisters}">0</span> <small>quầy</small></div>
+          <div class="note">Thu ngân có thể chọn để mở ca</div>
+        </article>
+        <article class="card stat">
+          <div class="label">Đang có ca mở</div>
+          <div class="value number"><span th:text="${openShiftRegisters}">0</span> <small>quầy</small></div>
+          <div class="note">Không thể tạm ngưng khi ca chưa kết thúc</div>
+        </article>
+      </div>
+
+      <article class="card table-card">
+        <div class="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mã quầy</th>
+                <th>Tên quầy</th>
+                <th>Trạng thái</th>
+                <th>Ca hiện tại</th>
+                <th class="align-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="reg : ${registers}">
+                <td data-label="Mã quầy" class="mono-code"><strong th:text="${reg.code}"></strong></td>
+                <td data-label="Tên quầy" th:text="${reg.name}"></td>
+                <td data-label="Trạng thái">
+                  <span class="badge" th:classappend="${reg.status == 'ACTIVE' ? 'success' : 'neutral'}">
+                    <span class="dot"></span>
+                    <span th:text="${reg.status == 'ACTIVE' ? 'Đang hoạt động' : 'Tạm ngưng'}"></span>
+                  </span>
+                </td>
+                <td data-label="Ca hiện tại">
+                  <span th:if="${reg.open_shift}" class="badge warning">
+                    <span class="dot"></span>
+                    <span class="mono-code" th:text="'Đang mở · ' + ${reg.open_shift_no}"></span>
+                  </span>
+                  <span th:unless="${reg.open_shift}" class="muted">Trống</span>
+                </td>
+                <td data-label="Thao tác" class="align-right">
+                  <div class="product-actions">
+                    <button class="btn" type="button" th:attr="data-open-dialog='rename-register-' + ${reg.id}">Đổi tên</button>
+                    <form class="product-status-form" method="post" th:action="@{/registers/{id}/status(id=${reg.id})}">
+                      <input type="hidden" name="status" th:value="${reg.status == 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'}">
+                      <button class="btn" type="submit"
+                              th:classappend="${reg.status == 'ACTIVE' ? ' product-stop' : ''}"
+                              th:disabled="${reg.status == 'ACTIVE' and reg.open_shift}"
+                              th:title="${reg.status == 'ACTIVE' and reg.open_shift ? 'Không thể tạm ngưng quầy đang có ca mở' : ''}"
+                              th:text="${reg.status == 'ACTIVE' ? 'Tạm ngưng' : 'Kích hoạt'}"></button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+              <tr th:if="${#lists.isEmpty(registers)}">
+                <td colspan="5">
+                  <div class="empty">
+                    <h3>Chưa có quầy bán hàng</h3>
+                    <p>Thêm quầy đầu tiên để thu ngân có thể mở ca bán hàng.</p>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Create Register Dialog -->
+      <dialog id="create-register" th:attr="data-open=${openCreateModal == true}">
+        <div class="modalhead">
+          <h2>Thêm quầy bán hàng mới</h2>
+          <button class="iconbtn" type="button" data-close-dialog aria-label="Đóng">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          </button>
+        </div>
+        <div class="modalbody">
+          <div th:if="${openCreateModal == true and error != null}" class="notice danger" role="alert" th:text="${error}"></div>
+          <form th:action="@{/registers}" method="post" class="formgrid">
+            <div class="field span2">
+              <label for="registerCode">Mã quầy *</label>
+              <input id="registerCode" name="code" maxlength="30" th:value="${createCode}" placeholder="Ví dụ: Q03, Q04..." required>
+            </div>
+            <div class="field span2">
+              <label for="registerName">Tên quầy *</label>
+              <input id="registerName" name="name" maxlength="100" th:value="${createName}" placeholder="Ví dụ: Quầy 3 - Cửa chính" required>
+            </div>
+            <div class="span2 formactions">
+              <button class="btn" type="button" data-close-dialog>Hủy</button>
+              <button class="btn primary" type="submit">Lưu quầy mới</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+
+      <!-- Rename Register Dialogs -->
+      <dialog th:each="reg : ${registers}" th:id="'rename-register-' + ${reg.id}">
+        <div class="modalhead">
+          <h2 th:text="'Đổi tên quầy ' + ${reg.code}">Đổi tên quầy</h2>
+          <button class="iconbtn" type="button" data-close-dialog aria-label="Đóng">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          </button>
+        </div>
+        <div class="modalbody">
+          <form th:action="@{/registers/{id}/rename(id=${reg.id})}" method="post" class="formgrid">
+            <div class="field span2">
+              <label th:for="'rename-input-' + ${reg.id}">Tên quầy mới *</label>
+              <input th:id="'rename-input-' + ${reg.id}" name="name" maxlength="100" th:value="${reg.name}" required>
+            </div>
+            <div class="span2 formactions">
+              <button class="btn" type="button" data-close-dialog>Hủy</button>
+              <button class="btn primary" type="submit">Cập nhật</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+</body>
+</html>

@@ -125,8 +125,8 @@ public class ReturnRepository {
     public List<ReturnReceiptEntity> managerQueue() {
         return em.createQuery("""
                 from ReturnReceiptEntity r where r.cashierId is not null
-                    and r.status in ('DRAFT', 'BANK_PENDING', 'BANK_PAID')
-                order by case when r.status = 'DRAFT' then 1 else 0 end, r.id desc
+                    and r.status in ('DRAFT', 'BANK_PENDING', 'BANK_PAID', 'REJECTED')
+                order by case when r.status = 'REJECTED' then 2 when r.status = 'DRAFT' then 1 else 0 end, r.id desc
                 """, ReturnReceiptEntity.class).setMaxResults(50).getResultList();
     }
 

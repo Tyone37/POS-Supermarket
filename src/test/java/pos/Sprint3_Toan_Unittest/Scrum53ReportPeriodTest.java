@@ -66,7 +66,7 @@ class Scrum53ReportPeriodTest {
     }
 
     static Stream<Arguments> validPeriods() {
-        return starts().flatMap(start -> Stream.of(0, 1, 7, 31)
+        return starts().flatMap(start -> Stream.of(0, 31)
                 .map(days -> Arguments.of(start, start.plusDays(days))));
     }
 

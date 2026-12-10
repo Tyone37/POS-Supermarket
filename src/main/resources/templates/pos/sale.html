@@ -80,7 +80,7 @@
                 class="scan"
               >
                 <div class="scanner-label">
-                  <label for="scan">Quét mã sản phẩm</label><kbd>F2</kbd>
+                  <label for="scan">Quét mã sản phẩm</label><kbd>F3</kbd>
                 </div>
                 <svg
                   class="icon"
@@ -251,20 +251,16 @@
                       <h3 th:text="${product.name}"></h3>
                       <p
                         class="muted small"
-                        th:text="${product.code} + ' · Còn ' + ${product.stock_quantity.stripTrailingZeros().toPlainString()}"
+                        th:text="${product.code} + ' · Còn ' + ${(product.stock_quantity - product.reserved_quantity).stripTrailingZeros().toPlainString()}"
                       ></p>
-                      <div
-                        class="between"
-                        style="align-items: flex-end; margin-top: auto"
-                      >
+                      <div class="product-card-footer">
                         <div class="price number">
-                          <span class="number"
-                            ><span
-                              class="money-value"
-                              th:text="${#numbers.formatDecimal(product.sale_price,1,'POINT',0,'COMMA')}"
-                              >0</span
-                            ><span class="currency-unit">VNĐ</span></span
+                          <span
+                            class="money-value"
+                            th:text="${#numbers.formatDecimal(product.sale_price,1,'POINT',0,'COMMA')}"
+                            >0</span
                           >
+                          <span class="currency-unit">VNĐ</span>
                         </div>
                         <span class="plus"
                           ><svg
@@ -288,22 +284,30 @@
                   </div>
                 </div>
                 <nav
-                  class="row"
+                  class="product-pagination"
                   aria-label="Trang kết quả sản phẩm"
                   th:if="${editable and (page > 0 or hasNext)}"
                 >
                   <a
-                    class="btn"
+                    class="btn product-page-prev"
+                    aria-label="Trang trước"
+                    aria-keyshortcuts="F1"
                     th:if="${page > 0}"
                     th:href="@{/sales/{id}(id=${order.id},q=${q},category=${category},page=${page - 1})}"
-                    >Trang trước</a
-                  ><span th:text="'Trang ' + ${page + 1}"></span
+                    >Trước <kbd aria-hidden="true">F1</kbd></a
+                  ><button class="btn product-page-prev" type="button" th:unless="${page > 0}" disabled>
+                    Trước <kbd aria-hidden="true">F1</kbd>
+                  </button><span class="product-page-number" aria-current="page" tabindex="-1" th:text="'Trang ' + ${page + 1}"></span
                   ><a
-                    class="btn"
+                    class="btn product-page-next"
+                    aria-label="Trang sau"
+                    aria-keyshortcuts="F2"
                     th:if="${hasNext}"
                     th:href="@{/sales/{id}(id=${order.id},q=${q},category=${category},page=${page + 1})}"
-                    >Trang sau</a
-                  >
+                    >Sau <kbd aria-hidden="true">F2</kbd></a
+                  ><button class="btn product-page-next" type="button" th:unless="${hasNext}" disabled>
+                    Sau <kbd aria-hidden="true">F2</kbd>
+                  </button>
                 </nav>
               </div>
             </div>
@@ -311,8 +315,13 @@
               <div class="cart-top">
                 <div class="between">
                   <h2>Đơn bán hàng</h2>
+                  <button type="button" class="btn cart-offers-trigger"
+                    th:if="${editable and !#lists.isEmpty(items)}" popovertarget="sale-offers">
+                    Ưu đãi
+                  </button>
                   <span
                     class="badge neutral"
+                    th:classappend="${order.status == 'DRAFT' ? 'order-draft-badge' : ''}"
                     th:text="${order.status == 'DRAFT' ? 'Đang lập' : (order.status == 'PAID' ? 'Đã thanh toán' : 'Đã hủy')}"
                   ></span>
                 </div>
@@ -322,6 +331,7 @@
                   th:text="'Khách lẻ · ' + ${uiDisplayName}"
                 ></p>
               </div>
+              <div class="cart-body">
               <div class="cart-items">
                 <div class="cart-line" th:each="item : ${items}">
                   <div class="mini-art">
@@ -428,48 +438,17 @@
                   <p>Quét mã vạch hoặc chọn sản phẩm ở bên trái.</p>
                 </div>
               </div>
-              <div class="cart-summary">
-                <div class="kv">
-                  <span>Tạm tính</span
-                  ><span class="number"
-                    ><span
-                      class="money-value"
-                      th:text="${#numbers.formatDecimal(order.subtotal_amount,1,'POINT',0,'COMMA')}"
-                      >0</span
-                    ><span class="currency-unit">VNĐ</span></span
-                  >
-                </div>
-                <div class="kv">
-                  <span>Giảm giá</span
-                  ><span class="number"
-                    ><span
-                      class="money-value"
-                      th:text="${#numbers.formatDecimal(order.discount_amount,1,'POINT',0,'COMMA')}"
-                      >0</span
-                    ><span class="currency-unit">VNĐ</span></span
-                  >
-                </div>
-                <div class="kv total">
-                  <span>Khách cần trả</span
-                  ><span class="number"
-                    ><span
-                      class="money-value"
-                      th:text="${#numbers.formatDecimal(order.total_amount,1,'POINT',0,'COMMA')}"
-                      >0</span
-                    ><span class="currency-unit">VNĐ</span></span
-                  >
-                </div>
               </div>
-              <div
+              <section
                 th:if="${editable and !#lists.isEmpty(items)}"
-                style="
-                  margin-top: 10px;
-                  border-top: 1px dashed var(--line-strong);
-                  padding-top: 10px;
-                  display: grid;
-                  gap: 8px;
-                "
+                class="card cart-offers"
+                id="sale-offers" popover aria-labelledby="sale-offers-title" role="dialog"
               >
+                <div class="between">
+                  <h2 id="sale-offers-title">Ưu đãi đơn hàng</h2>
+                  <button class="btn" type="button" popovertarget="sale-offers" popovertargetaction="hide">Đóng</button>
+                </div>
+                <div class="cart-discounts">
                 <div class="between small">
                   <span class="muted"
                     >Hình thức ưu đãi:
@@ -523,21 +502,18 @@
                   </label>
                 </form>
                 <p class="small muted">Mã phải là khuyến mãi toàn đơn đang có hiệu lực và đủ điều kiện. Khuyến mãi tự động theo sản phẩm không cộng dồn với mã này.</p>
-                <details>
-                  <summary
-                    class="small"
-                    style="
-                      cursor: pointer;
-                      color: var(--primary);
-                      font-weight: 600;
-                    "
-                  >
-                    Giảm giá trực tiếp (dòng / toàn đơn)
+                <details class="cart-direct-offer">
+                  <summary>
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <path d="m5 19 14-14"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>
+                    </svg>
+                    <span>Giảm giá trực tiếp <small>(dòng / toàn đơn)</small></span>
+                    <svg class="icon cart-offer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                   </summary>
                   <form
                     th:action="@{/sales/{id}/discount/direct(id=${order.id})}"
                     method="post"
-                    style="display: grid; gap: 6px; margin-top: 8px"
+                    class="cart-direct-discount"
                   >
                     <div style="display: flex; gap: 6px">
                       <select name="scope" style="flex: 1">
@@ -608,6 +584,21 @@
                     </button>
                   </form>
                 </details>
+                </div>
+              </section>
+              <div class="cart-summary">
+                <div class="kv">
+                  <span>Tạm tính</span>
+                  <span class="number"><span class="money-value" th:text="${#numbers.formatDecimal(order.subtotal_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></span>
+                </div>
+                <div class="kv">
+                  <span>Giảm giá</span>
+                  <span class="number"><span class="money-value" th:text="${#numbers.formatDecimal(order.discount_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></span>
+                </div>
+                <div class="kv total">
+                  <span>Khách cần trả</span>
+                  <span class="number"><span class="money-value" th:text="${#numbers.formatDecimal(order.total_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></span>
+                </div>
               </div>
               <div class="cart-bottom" th:if="${editable}">
                 <a class="btn" th:href="@{/sales/{id}/cancel(id=${order.id})}"
@@ -672,44 +663,14 @@
 
     <th:block th:replace="~{layout/pos :: dialogs}"></th:block>
 
-    <label th:if="${order.discount_amount > 0}" class="small muted" style="display:flex;align-items:center;gap:6px;margin:0">
-      <input type="checkbox" name="confirmed" value="true"> Xác nhận thay thế ưu đãi hiện có
-    </label>
-  </form>
-  <details>
-    <summary class="small" style="cursor: pointer; color: var(--primary); font-weight: 600;">Giảm giá trực tiếp (dòng / toàn đơn)</summary>
-    <form th:action="@{/sales/{id}/discount/direct(id=${order.id})}" method="post" style="display: grid; gap: 6px; margin-top: 8px;">
-      <div style="display: flex; gap: 6px;">
-        <select name="scope" style="flex: 1;">
-          <option value="ORDER">Toàn đơn</option>
-          <option value="ITEM">Dòng hàng</option>
-        </select>
-        <select name="type" style="flex: 1;">
-          <option value="PERCENT">Phần trăm (%)</option>
-          <option value="AMOUNT">Số tiền (VNĐ)</option>
-        </select>
-      </div>
-      <select name="itemId">
-        <option value="">-- Chọn dòng hàng (nếu giảm theo dòng) --</option>
-        <option th:each="it : ${items}" th:value="${it.id}" th:text="${it.product_name_snapshot} + ' (' + ${#numbers.formatDecimal(it.unit_price,1,'POINT',0,'COMMA')} + 'đ)'"></option>
-      </select>
-      <input name="value" type="number" min="0.01" step="0.01" placeholder="Mức giảm (% hoặc VNĐ)" required>
-      <div class="small muted">Nếu vượt hạn mức Thu ngân (10%), nhập tài khoản Quản lý ca duyệt:</div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-        <input name="managerUsername" autocomplete="off" placeholder="TK Quản lý" style="min-width: 0;">
-        <input name="managerPassword" type="password" autocomplete="off" placeholder="Mật khẩu QL" style="min-width: 0;">
-      </div>
-    </div>
-    <th:block th:replace="~{layout/pos :: dialogs}"></th:block>
-
-
     <script th:src="@{/js/pos.js}" defer></script>
     <script th:src="@{/js/product-search.js}" defer></script>
     <script th:if="${order.status == 'DRAFT' and order.shift_open and (order.discount_mode == 'PROMOTION_CODE' or order.discount_mode == 'COUPON')}">
       (function refreshPromotionCodeStatus() {
         window.setTimeout(function () {
           const active = document.activeElement;
-          if (active && active.matches('input, select, textarea, button')) {
+          if ((active && active.matches('input, select, textarea, button'))
+              || document.querySelector('.cart[aria-busy="true"]')) {
             refreshPromotionCodeStatus();
             return;
           }

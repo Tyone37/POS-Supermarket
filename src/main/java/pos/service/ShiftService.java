@@ -68,6 +68,9 @@ public class ShiftService {
         if (latest.isPresent() && "OPEN".equals(latest.get().get("status"))) {
             return PosSupport.id(latest.get(), "id");
         }
+        if (db.registerHasOpenShift(register)) {
+            throw new BusinessException("Quầy này đang có ca làm việc chưa kết thúc. Vui lòng chọn quầy khác.");
+        }
         return db.createShift(PosSupport.number("CA-"), employee, register, cash, request, PosSupport.now());
     }
 }

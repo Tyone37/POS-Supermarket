@@ -43,7 +43,7 @@ public class PromotionController {
     @GetMapping("/promotions")
     public String list(Principal actor, Model model) {
         model.addAttribute("promotions", promotions.list(actor.getName()));
-        model.addAttribute("products", catalog.search("", null, false));
+        model.addAttribute("products", catalog.allProducts());
         return "pos/promotions";
     }
 
@@ -66,7 +66,7 @@ public class PromotionController {
     @GetMapping("/promotions/{id}")
     public String detail(Principal actor, @PathVariable long id, Model model) {
         model.addAttribute("promo", promotions.get(actor.getName(), id));
-        model.addAttribute("products", catalog.search("", null, false));
+        model.addAttribute("products", catalog.allProducts());
         return "pos/promotion-detail";
     }
 

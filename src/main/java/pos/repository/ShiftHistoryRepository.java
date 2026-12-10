@@ -76,7 +76,9 @@ public class ShiftHistoryRepository {
 
     public List<ShiftInvoice> invoices(long shiftId, int offset, int limit) {
         return em.createQuery("""
-                select i, p.method from InvoiceEntity i, PaymentEntity p, OrderEntity o
+                select i, p.method, case when p.method = 'CASH' then i.totalAmount
+                    when p.method = 'EXCHANGE' then p.amountDue else 0 end
+                from InvoiceEntity i, PaymentEntity p, OrderEntity o
                 where i.orderId = o.id and i.paymentId = p.id and p.orderId = o.id and o.shiftId = :shift
                   and i.status = 'ISSUED' and o.status = 'PAID' and p.status = 'SUCCESS'
                 order by i.issuedAt desc, i.id desc
@@ -84,7 +86,7 @@ public class ShiftHistoryRepository {
                 .getResultList().stream().map(values -> {
                     var i = (InvoiceEntity) values[0];
                     return new ShiftInvoice(i.getId(), i.getInvoiceNo(), i.getCashierNameSnapshot(),
-                            i.getIssuedAt(), i.getTotalAmount(), (String) values[1]);
+                            i.getIssuedAt(), i.getTotalAmount(), (String) values[1], (java.math.BigDecimal) values[2]);
                 }).toList();
     }
 

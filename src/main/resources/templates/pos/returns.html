@@ -70,13 +70,18 @@
           <textarea id="returnReason" name="reason" maxlength="255" required th:text="${draft.reason}"></textarea>
         </div>
         <div class="span2">
-          <h3>Hàng đổi</h3>
+          <h3 class="return-exchange-heading">
+            <img th:src="@{/img/reference/box.svg}" alt="" width="24" height="24">
+            Hàng đổi
+          </h3>
           <p class="muted">Để trống nếu chỉ trả hàng. Hàng đổi áp dụng giá niêm yết tại lúc lập phiếu.</p>
-          <div data-return-replacements>
+          <div data-return-replacements th:attr="data-suggestions-url=@{/returns/replacement-products},data-placeholder-image=@{/img/product-placeholder.svg}">
             <div class="formgrid" th:each="line,row : ${replacementInputs}">
-              <label class="field">Mã sản phẩm hoặc mã vạch
-                <input th:name="|replacements[${row.index}].code|" maxlength="50" th:value="${line.code}">
-              </label>
+              <div class="field return-product-picker">
+                <label th:for="|return-replacement-${row.index}|">Tên, mã sản phẩm hoặc mã vạch</label>
+                <input th:id="|return-replacement-${row.index}|" th:name="|replacements[${row.index}].code|" maxlength="200"
+                       autocomplete="off" data-return-product th:value="${line.code}">
+              </div>
               <label class="field">Số lượng đổi
                 <input th:name="|replacements[${row.index}].quantity|" type="number" step="any" min="0" th:value="${line.quantity}">
               </label>
@@ -84,19 +89,21 @@
           </div>
           <template data-return-replacement-template>
             <div class="formgrid">
-              <label class="field">Mã sản phẩm hoặc mã vạch <input data-replacement-field="code" maxlength="50"></label>
+              <div class="field return-product-picker">
+                <label>Tên, mã sản phẩm hoặc mã vạch <input data-replacement-field="code" maxlength="200" autocomplete="off" data-return-product></label>
+              </div>
               <label class="field">Số lượng đổi <input data-replacement-field="quantity" type="number" step="any" min="0"></label>
             </div>
           </template>
-          <button type="button" class="btn" data-return-add-replacement hidden>Thêm hàng đổi</button>
-        </div>
-        <div class="span2 actions">
-          <button class="btn primary" type="submit">Gửi quản lý duyệt</button>
+          <div class="actions return-exchange-actions">
+            <button type="button" class="btn" data-return-add-replacement hidden>Thêm hàng đổi</button>
+            <button class="btn primary" type="submit">Gửi quản lý duyệt</button>
+          </div>
         </div>
       </form>
 
       <section th:if="${receipts != null}" class="card table-card">
-        <div class="cardhead"><h2 th:text="${approvalView == true ? 'Phiếu cần xử lý' : 'Phiếu gần đây của tôi'}"></h2></div>
+        <div class="cardhead"><h2 th:text="${approvalView == true ? 'Phiếu cần xử lý và phiếu đã từ chối' : 'Phiếu gần đây của tôi'}"></h2></div>
         <div class="tablewrap">
           <table>
             <thead><tr><th>Mã phiếu</th><th>Hóa đơn gốc</th><th th:if="${approvalView == true}">Thu ngân</th>
@@ -122,5 +129,6 @@
   </div>
 </div>
 <th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+<script th:src="@{/js/return-product-suggestions.js}" defer></script>
 </body>
 </html>

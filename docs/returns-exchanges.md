@@ -5,7 +5,7 @@
 1. Thu ngân mở ca rồi quét mã hoặc nhập đúng mã hóa đơn trong mục **Trả / đổi hàng**. Có thể tìm hóa đơn của ca đã khóa theo mã, kể cả hóa đơn do thu ngân khác phát hành.
 2. Chọn số lượng trả từng dòng, nhập lý do và xác nhận hàng đủ điều kiện bán lại, bao bì nguyên vẹn và còn hạn sử dụng. Mỗi lần chỉ trả tối đa số lượng còn lại của dòng trên hóa đơn gốc.
 3. Với phiếu đổi, nhập mã sản phẩm hoặc mã vạch và số lượng cho từng mặt hàng thay thế. Hàng đổi áp dụng giá niêm yết tại lúc lập phiếu. Quản lý duyệt đúng giá và số lượng đã ghi trên phiên bản đó.
-4. Quản lý đăng nhập vào **Duyệt trả / đổi hàng** để duyệt phiên bản đang hiển thị. Chỉnh sửa phiếu làm mất hiệu lực duyệt. Nếu giá, tồn hoặc số tiền theo phương thức hoàn thay đổi, hệ thống yêu cầu kiểm tra lại trước khi hoàn tất.
+4. Quản lý mở **Duyệt trả / đổi hàng** để duyệt hoặc từ chối phiên bản đang chờ duyệt. Khi từ chối, quản lý nhập lý do để thu ngân xem lại trong chi tiết phiếu. Phiếu đã từ chối kết thúc mà không ghi nhận hoàn tiền hoặc biến động tồn kho. Chỉnh sửa phiếu đã duyệt làm mất hiệu lực duyệt. Nếu giá, tồn hoặc số tiền theo phương thức hoàn thay đổi, hệ thống yêu cầu kiểm tra lại trước khi hoàn tất.
 
 Hệ thống dùng thời điểm phát hành của hóa đơn đã thanh toán và áp dụng đúng 168 giờ, tính cả thời điểm kết thúc. Số tiền từng dòng dùng giá trị sau phân bổ giảm giá tại giao dịch gốc. Phần hoàn được làm tròn đến hai chữ số thập phân theo số lượng trả lũy kế, nên lần trả cuối nhận đúng phần còn lại.
 
@@ -19,6 +19,6 @@ Hệ thống dùng thời điểm phát hành của hóa đơn đã thanh toán 
 
 ## Cập nhật cơ sở dữ liệu
 
-Với cơ sở dữ liệu đang dùng Sprint 3, sao lưu dữ liệu rồi chạy một lần `database/migrations/002-scrum-41-returns.sql` khi ứng dụng đã dừng. Với cơ sở dữ liệu mới, dùng `database/schema.sql`. Phiếu trả cũ được giữ lại. Hóa đơn có phiếu hoàn tất từ dữ liệu cũ mà thiếu chi tiết theo dòng cần đối soát trước khi trả tiếp.
+Với cơ sở dữ liệu đang dùng Sprint 3, sao lưu dữ liệu và dừng ứng dụng. Chạy `database/migrations/002-scrum-41-returns.sql` nếu chưa cập nhật trả/đổi hàng. Sau đó chạy một lần `database/migrations/003-return-rejection.sql` để hỗ trợ từ chối phiếu. Với cơ sở dữ liệu mới, dùng `database/schema.sql`. Phiếu trả cũ được giữ lại. Hóa đơn có phiếu hoàn tất từ dữ liệu cũ mà thiếu chi tiết theo dòng cần đối soát trước khi trả tiếp.
 
 Khóa theo hóa đơn gốc trước khi đọc lũy kế và khóa ca trước khi ghi tiền. Phiếu hoàn khoản giữ chỗ trong một giao dịch riêng, rồi xác nhận hoàn khoản và hoàn tất phiếu trong các giao dịch ngắn. Việc ghi kho, hoàn tiền mặt, phát hành hóa đơn đổi và hoàn tất phiếu dùng cùng một giao dịch. Khóa duy nhất theo yêu cầu, theo dòng kho và theo cấu phần hoàn tiền bảo vệ các thao tác gửi lại.

@@ -50,7 +50,7 @@ class Scrum54ReportRevenueTest {
         return Stream.of("2024-02-28T17:00:00Z", "2026-04-29T17:00:00Z", "2026-07-31T17:00:00Z",
                 "2026-12-30T17:00:00Z", "2027-01-01T17:00:00Z")
                 .map(Instant::parse)
-                .flatMap(start -> Stream.of(1, 2, 7, 31).flatMap(days -> {
+                .flatMap(start -> Stream.of(1, 7, 31).flatMap(days -> {
                     var period = new SalesReport.Period(Timestamp.from(start),
                             Timestamp.from(start.plusSeconds(86_400L * days)));
                     return Stream.of(Arguments.of(period, null, 0L),

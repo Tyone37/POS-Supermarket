@@ -10,9 +10,27 @@ const uiLabel = document.querySelector<HTMLElement>("[data-page-label]");
 if (uiLabel) uiLabel.textContent = activeLink?.textContent?.trim() ?? uiMain?.querySelector("h1")?.textContent ?? "Không gian làm việc";
 const clockElement = document.querySelector<HTMLElement>("[data-clock]");
 if (clockElement) {
-  const now = new Date();
-  clockElement.textContent = `${now.toLocaleDateString("vi-VN", {day:"2-digit",month:"2-digit",year:"numeric"})} · ${now.toLocaleTimeString("vi-VN", {hour:"2-digit", minute:"2-digit"})}`;
-  clockElement.setAttribute("datetime", now.toISOString());
+  const weekdays = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+  const pad2 = (n: number): string => String(n).padStart(2, "0");
+  const hmEl = clockElement.querySelector<HTMLElement>("[data-clock-hm]");
+  const secEl = clockElement.querySelector<HTMLElement>("[data-clock-sec]");
+  const dateEl = clockElement.querySelector<HTMLElement>("[data-clock-date]");
+  const updateClock = (): void => {
+    const now = new Date();
+    const hm = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+    const sec = `:${pad2(now.getSeconds())}`;
+    const dateText = `${weekdays[now.getDay()]}, ${pad2(now.getDate())}/${pad2(now.getMonth() + 1)}/${now.getFullYear()}`;
+    if (hmEl && secEl && dateEl) {
+      hmEl.textContent = hm;
+      secEl.textContent = sec;
+      dateEl.textContent = dateText;
+    } else {
+      clockElement.textContent = `${dateText} · ${hm}${sec}`;
+    }
+    clockElement.setAttribute("datetime", now.toISOString());
+  };
+  updateClock();
+  window.setInterval(updateClock, 1000);
 }
 const closeUiMenu = (): void => {
   uiSidebar?.classList.remove("open"); document.body.classList.remove("navigation-open");
@@ -28,17 +46,8 @@ window.matchMedia("(min-width: 601px)").addEventListener("change", closeUiMenu);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && uiSidebar?.classList.contains("open")) { closeUiMenu(); uiMenu?.focus(); }
 });
-const showFuture = (title: string): void => {
-  document.querySelector<HTMLDialogElement>("#quick-navigation")?.close();
-  const dialog = document.querySelector<HTMLDialogElement>("#future-feature");
-  const heading = dialog?.querySelector("h2");
-  if (heading) heading.textContent = title;
-  dialog?.showModal();
-};
 document.addEventListener("click", (event) => {
   if (!(event.target instanceof Element)) return;
-  const future = event.target.closest<HTMLElement>("[data-future]");
-  if (future) { event.preventDefault(); showFuture(future.dataset.future ?? "Tính năng đang phát triển"); return; }
   const opener = event.target.closest<HTMLElement>("[data-open-dialog]");
   if (opener) document.querySelector<HTMLDialogElement>(`#${opener.dataset.openDialog}`)?.showModal();
   if (event.target.closest("[data-close-dialog]")) event.target.closest("dialog")?.close();
@@ -93,7 +102,16 @@ quickResults?.addEventListener("keydown", event => {
 });
 document.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && quickDialog) { event.preventDefault(); openQuick(); }
-  if (event.key === "F2" && document.querySelector("#scan")) { event.preventDefault(); document.querySelector<HTMLInputElement>("#scan")?.focus(); }
+  if (event.key === "F3" && !event.defaultPrevented && !event.ctrlKey && !event.metaKey &&
+      !event.altKey && !event.shiftKey && !document.querySelector("dialog[open]")) {
+    const scan = document.querySelector<HTMLInputElement>("#scan");
+    if (scan) { event.preventDefault(); scan.focus(); }
+  }
+  if (event.key === "F4" && !event.defaultPrevented && !event.ctrlKey && !event.metaKey &&
+      !event.altKey && !event.shiftKey && !document.querySelector("dialog[open]")) {
+    const checkoutLink = document.querySelector<HTMLAnchorElement>('main[data-cart] .cart .cart-bottom a.btn.primary[href*="/checkout"]');
+    if (checkoutLink) { event.preventDefault(); checkoutLink.click(); }
+  }
 });
 document.querySelectorAll<HTMLTableElement>(".table-card table").forEach(table => {
   const labels = Array.from(table.querySelectorAll("thead th"), cell => cell.textContent?.trim() ?? "");
@@ -126,7 +144,9 @@ logoutModal?.addEventListener("close", () => {
 });
 
 // Shared by login and account creation; the password value never leaves the input.
-document.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach((input) => {
+function enhancePasswordInputs(scope: ParentNode = document): void {
+scope.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach((input) => {
+  if (input.closest(".password-control")) return;
   const wrapper = document.createElement("div");
   wrapper.className = "password-control";
   input.before(wrapper);
@@ -146,6 +166,8 @@ document.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach((i
   });
   wrapper.append(toggle);
 });
+}
+enhancePasswordInputs();
 window.addEventListener("pageshow", () => {
   confirmedLogout = false; pendingLogout = null; logoutModal?.close();
   document.querySelectorAll<HTMLButtonElement>(".password-toggle").forEach((toggle) => {
@@ -175,13 +197,18 @@ scope.querySelectorAll<HTMLImageElement>('img[src$="product-placeholder.svg"]').
 });
 }
 decorateProductImages();
+(window as unknown as { posUi?: { decorateProductImages: typeof decorateProductImages; enhancePasswordInputs: typeof enhancePasswordInputs } }).posUi = {
+  decorateProductImages,
+  enhancePasswordInputs,
+};
 
 (()=>{
 const cashForm = document.querySelector<HTMLFormElement>("#cash-form");
 const cashInput = document.querySelector<HTMLInputElement>("#cashReceived");
 // Reference tender shortcuts only fill the existing input; the server confirms payment.
 if (cashForm && cashInput) {
-  const amountDue = BigInt((cashForm.dataset.total ?? "0").split(".")[0]);
+  const [wholePart = "0", fracPart = ""] = (cashForm.dataset.total ?? "0").split(".");
+  const amountDue = BigInt(wholePart || "0") + (/[1-9]/.test(fracPart) ? 1n : 0n);
   const shortcuts = document.createElement("div");
   shortcuts.className = "quickcash span2";
   const suggestions = new Set([10000n, 50000n, 100000n].map(unit => ((amountDue + unit - 1n) / unit) * unit));

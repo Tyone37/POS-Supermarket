@@ -19,27 +19,41 @@
   </div>
 
   <div th:replace="~{layout/pos :: feedback}"></div>
-<article class="card"><div class="checkout-grid"><div><h3 style="margin-bottom:16px">Tóm tắt đơn hàng</h3><div class="kv small" th:each="item : ${items}"><span><span th:text="${item.product_name_snapshot} + ' × ' + ${item.quantity.stripTrailingZeros().toPlainString()}"></span><small th:if="${item.promotion_id != null}" class="badge success" style="margin-left:4px;font-size:10px" th:text="'-' + ${#numbers.formatDecimal(item.discount_amount,1,'POINT',0,'COMMA')} + ' (' + ${item.promotion_code_snapshot} + ')'"></small></span><span class="number"><span class="money-value" th:text="${#numbers.formatDecimal(item.line_total,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></span></div><div class="kv"><span>Tạm tính</span><span><span class="money-value" th:text="${#numbers.formatDecimal(order.subtotal_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></span></div><div class="kv"><span>Giảm giá</span><span><span class="money-value" th:text="${#numbers.formatDecimal(order.discount_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></span></div><div class="notice"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg><div>Hóa đơn lưu giá và thông tin giao dịch tại thời điểm bán.</div></div><div class="payment-total"><p class="muted small">Tổng tiền cần thu</p><div class="value number"><span class="money-value" th:text="${#numbers.formatDecimal(order.total_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></div></div><a th:if="${invoiceId != null}" class="btn primary" th:href="@{/invoices/{id}(id=${invoiceId})}">Xem hóa đơn &amp; In</a><a th:if="${invoiceId != null}" class="btn" th:href="@{/invoices/{id}/print(id=${invoiceId})}">Xem trước &amp; In</a></div><div th:if="${order.status == 'DRAFT' and !#lists.isEmpty(items)}"><div class="method"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h13v4M3 7h18v14H5a2 2 0 0 1-2-2V7Zm18 5h-5v5h5"/><circle cx="17" cy="14.5" r=".5"/></svg>Tiền mặt</div>
-      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-        <div style="width: 32px; height: 32px; border-radius: 8px; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+<article class="card"><div class="checkout-grid"><div><h3 style="margin-bottom:16px">Tóm tắt đơn hàng</h3><div class="kv small" th:each="item : ${items}"><span><span th:text="${item.product_name_snapshot} + ' × ' + ${item.quantity.stripTrailingZeros().toPlainString()}"></span><small th:if="${item.promotion_id != null}" class="badge success" style="margin-left:4px;font-size:10px" th:text="'-' + ${#numbers.formatDecimal(item.discount_amount,1,'POINT',0,'COMMA')} + ' (' + ${item.promotion_code_snapshot} + ')'"></small></span><span class="number"><span class="money-value" th:text="${#numbers.formatDecimal(item.line_total,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></span></div><div class="kv"><span>Tạm tính</span><span><span class="money-value" th:text="${#numbers.formatDecimal(order.subtotal_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></span></div><div class="kv"><span>Giảm giá</span><span><span class="money-value" th:text="${#numbers.formatDecimal(order.discount_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></span></div><div class="notice"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg><div>Hóa đơn lưu giá và thông tin giao dịch tại thời điểm bán.</div></div><div class="payment-total"><p class="muted small">Tổng tiền cần thu</p><div class="value number"><span class="money-value" th:text="${#numbers.formatDecimal(order.total_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></div></div><a th:if="${invoiceId != null}" class="btn primary" th:href="@{/invoices/{id}(id=${invoiceId})}">Xem hóa đơn &amp; In</a><a th:if="${invoiceId != null}" class="btn" th:href="@{/invoices/{id}/print(id=${invoiceId})}">Xem trước &amp; In</a></div>
+    <div class="checkout-payment" th:if="${order.status == 'DRAFT' and !#lists.isEmpty(items)}">
+      <fieldset class="checkout-method-picker">
+        <legend>Phương thức thanh toán</legend>
+        <div class="checkout-method-options">
+          <input type="radio" id="checkout-method-cash" name="checkout-method"
+                 th:checked="${paymentForm?.method != 'BANK_TRANSFER'}" aria-controls="checkout-cash-panel">
+          <label id="checkout-method-cash-label" for="checkout-method-cash">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+            Tiền mặt
+          </label>
+          <input type="radio" id="checkout-method-bank" name="checkout-method"
+                 th:checked="${paymentForm?.method == 'BANK_TRANSFER'}" aria-controls="checkout-bank-panel">
+          <label for="checkout-method-bank">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h4m-7 4h3m4-7h.01m0 7h.01"/></svg>
+            Chuyển khoản QR
+          </label>
         </div>
-        <div>
-          <h2 style="margin: 0;">Tiền mặt</h2>
-          <p class="muted">Khách thanh toán trực tiếp tại quầy</p>
-        </div>
-      </div>
+      </fieldset>
 
+      <div class="checkout-method-panels">
+      <section class="checkout-method-panel" id="checkout-cash-panel" aria-labelledby="checkout-method-cash-label">
       <form th:action="@{/sales/{id}/pay(id=${order.id})}" method="post" class="formgrid" id="cash-form" th:data-total="${order.total_amount}">
         <input type="hidden" name="method" value="CASH">
         <input type="hidden" name="requestKey" th:value="${cashKey}">
         <div class="field span2">
           <label for="cashReceived">Tiền khách đưa <span class="currency-unit">VNĐ</span> *</label>
-          <input id="cashReceived" name="received" type="number" min="0" step="1" max="9999999999999999" th:value="${paymentForm?.method == 'CASH' ? paymentForm.received : ''}" placeholder="Nhập số tiền nhận được" required autofocus>
+          <input id="cashReceived" name="received" type="number" min="0" step="1" max="9999999999999999" th:value="${paymentForm?.method == 'CASH' ? paymentForm.received : ''}" placeholder="Nhập số tiền nhận được" required>
         </div>
 
-        <div class="span2" hidden style="padding: 12px; background: var(--soft); border-radius: 10px; border: 1px solid var(--line);">
-          <output id="change-preview" for="cashReceived" aria-live="polite" style="font-weight: 600; font-size: 13px; color: var(--primary);"></output>
+        <div class="span2 cash-change-card" hidden>
+          <output id="change-preview" for="cashReceived" aria-live="polite" aria-atomic="true">
+            <span class="cash-change-label">Tiền thừa</span>
+            <span class="cash-change-value number"><strong data-change-amount>0</strong><span class="currency-unit">VNĐ</span></span>
+          </output>
         </div>
 
         <div class="span2" style="margin-top: 8px;">
@@ -49,35 +63,42 @@
           </button>
         </div>
       </form>
-    <details class="transfer-tender"><summary>Chuyển khoản QR (VietQR)</summary>
-      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-        <div style="width: 32px; height: 32px; border-radius: 8px; background: #e0f2fe; color: #0284c7; display: grid; place-items: center;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 7h.01"/><path d="M17 7h.01"/><path d="M7 17h.01"/><path d="M17 17h.01"/></svg>
-        </div>
-        <div>
-          <h2 style="margin: 0;">Chuyển khoản QR (VietQR)</h2>
-          <p class="muted">Quét mã chuyển tiền tài khoản ngân hàng</p>
-        </div>
-      </div>
+      </section>
+    <section class="checkout-method-panel" id="checkout-bank-panel" aria-labelledby="checkout-bank-title">
+      <h2 id="checkout-bank-title">Chuyển khoản VietQR</h2>
 
       <div th:if="${!configured}" class="error">
         Chưa cấu hình tài khoản ngân hàng nhận tiền. Vui lòng liên hệ quản lý để bổ sung thông tin nhận tiền.
       </div>
 
-      <div th:if="${configured}">
-        <div style="text-align: center; margin-bottom: 14px;">
-          <img class="qr transfer-qr" th:src="${qr}" alt="Mã QR chuyển khoản VietQR" referrerpolicy="no-referrer">
-          <p class="muted" style="font-size: 10px; margin-top: 6px;">Quét qua ứng dụng Ngân hàng hỗ trợ VietQR</p>
-          <p class="muted small">Nhập đúng số tiền và nội dung chuyển khoản của đơn hàng bên dưới.</p>
-        </div>
+      <div class="checkout-bank-content" th:if="${configured}">
+        <div class="checkout-transfer-info">
+        <figure class="checkout-transfer-code">
+          <button type="button" class="checkout-qr-trigger" data-open-dialog="checkout-qr-dialog"
+                  aria-haspopup="dialog" aria-controls="checkout-qr-dialog" aria-label="Phóng to mã VietQR">
+            <img class="qr transfer-qr" th:src="${qr}" alt="" referrerpolicy="no-referrer">
+            <span class="checkout-qr-hint" aria-hidden="true">Phóng to</span>
+          </button>
+          <figcaption class="muted small">Quét bằng ứng dụng ngân hàng</figcaption>
+        </figure>
+        <dialog class="checkout-qr-dialog" id="checkout-qr-dialog" aria-labelledby="checkout-qr-title">
+          <div class="modalhead">
+            <h2 id="checkout-qr-title">Mã chuyển khoản VietQR</h2>
+            <button type="button" class="btn" data-close-dialog autofocus>Đóng</button>
+          </div>
+          <div class="modalbody">
+            <img th:src="${qr}" alt="Mã QR chuyển khoản VietQR" loading="lazy" referrerpolicy="no-referrer">
+          </div>
+        </dialog>
 
-        <dl class="spaced" style="background: var(--soft); padding: 12px; border-radius: 10px; font-size: 11px; margin-bottom: 14px;">
+        <dl class="checkout-bank-details">
           <dt>Ngân hàng:</dt><dd th:text="${transfer.bankBin == '970422' ? 'MB Bank - Ngân hàng TMCP Quân Đội' : transfer.bankBin}"></dd>
           <dt>Số tài khoản:</dt><dd><strong th:text="${transfer.accountNumber}"></strong></dd>
           <dt>Chủ tài khoản:</dt><dd th:text="${transfer.accountName}"></dd>
           <dt>Nội dung chuyển:</dt><dd><strong style="color: var(--primary);" th:text="${#strings.replace(order.order_no,'-','')}"></strong></dd>
           <dt>Số tiền phải nhận:</dt><dd class="number"><span class="money-value" th:text="${#numbers.formatDecimal(order.total_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></dd>
         </dl>
+        </div>
 
         <form th:action="@{/sales/{id}/pay(id=${order.id})}" method="post" class="formgrid">
           <input type="hidden" name="method" value="BANK_TRANSFER">
@@ -101,26 +122,37 @@
           </div>
 
           <div class="span2">
-            <button type="submit" class="btn primary" style="width: 100%; min-height: 44px; background: #0284c7; border-color: #0284c7;">
+            <button type="submit" class="btn primary full">
               Xác nhận đã nhận tiền
             </button>
           </div>
         </form>
       </div>
-    </details></div></div></article>
-  <section class="card" th:if="${order.status == 'DRAFT'}" style="margin-top: 20px;">
-    <h2>Chưa nhận được tiền?</h2>
-    <p class="muted" style="margin-bottom: 14px;">Ghi nhận thất bại khi khách đổi ý thanh toán hoặc giao dịch ngân hàng bị lỗi. Đơn vẫn được giữ lại để thử lại.</p>
-    <form th:action="@{/sales/{id}/fail(id=${order.id})}" method="post" class="inline-form">
-      <input type="hidden" name="requestKey" th:value="${failureKey}">
-      <label for="failedMethod">Phương thức gặp sự cố:</label>
-      <select id="failedMethod" name="method">
-        <option value="BANK_TRANSFER">Chuyển khoản</option>
-        <option value="CASH">Tiền mặt</option>
-      </select>
-      <button type="submit" class="btn">Ghi nhận chưa thu được tiền</button>
-    </form>
-  </section>
+    </section>
+    </div></div></div></article>
+  <details class="card checkout-failure-panel" th:if="${order.status == 'DRAFT'}">
+    <summary class="checkout-failure-summary">
+      <span class="checkout-failure-title">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>
+        <span>Gặp sự cố thanh toán? <strong>Ghi nhận giao dịch chưa thu được tiền</strong></span>
+      </span>
+      <svg class="icon checkout-failure-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </summary>
+    <div class="checkout-failure-body">
+      <p class="muted">Dùng khi chuyển khoản ngân hàng bị lỗi hoặc khách đổi phương thức. Đơn vẫn được giữ nguyên để thu lại.</p>
+      <form th:action="@{/sales/{id}/fail(id=${order.id})}" method="post" class="checkout-failure-form">
+        <input type="hidden" name="requestKey" th:value="${failureKey}">
+        <div class="field">
+          <label for="failedMethod">Phương thức gặp sự cố</label>
+          <select id="failedMethod" name="method">
+            <option value="BANK_TRANSFER">Chuyển khoản</option>
+            <option value="CASH">Tiền mặt</option>
+          </select>
+        </div>
+        <button type="submit" class="btn">Ghi nhận chưa thu được tiền</button>
+      </form>
+    </div>
+  </details>
 
   <!-- Payment History -->
   <section class="card" th:if="${!#lists.isEmpty(payments)}" style="margin-top: 20px;">

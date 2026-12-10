@@ -69,7 +69,11 @@ public class SalesReportController {
         if (value == null || !value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") || value.startsWith("0000")) {
             throw new DateTimeParseException("Invalid report date", value == null ? "" : value, 0);
         }
-        return LocalDate.parse(value);
+        LocalDate parsed = LocalDate.parse(value);
+        if (parsed.getYear() < 1000 || parsed.getYear() > 9998) {
+            throw new DateTimeParseException("Report date out of supported range", value, 0);
+        }
+        return parsed;
     }
 
     private String invalid(Model model, HttpServletResponse response, String message) {

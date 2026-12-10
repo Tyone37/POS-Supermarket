@@ -82,7 +82,7 @@ class SalesReportViewTest {
                 .andExpect(content().string(containsString("id=\"top-products\"")))
                 .andExpect(content().string(containsString("id=\"report-count\">0")))
                 .andExpect(content().string(stringContainsInOrder("id=\"daily-revenue\"",
-                        "<time datetime=\"2026-12-08\">08/12/2026</time>", ">0,00 ₫</td>")));
+                        "<time datetime=\"2026-12-08\">08/12/2026</time>", ">0 ₫</td>")));
     }
 
     @Test
@@ -97,13 +97,13 @@ class SalesReportViewTest {
 
         mvc.perform(period("/reports", "MANAGER"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("id=\"report-revenue\">90.000,00")))
+                .andExpect(content().string(containsString("id=\"report-revenue\">90.000")))
                 .andExpect(content().string(containsString("id=\"report-count\">2")))
-                .andExpect(content().string(containsString("id=\"report-average\">45.000,00")))
+                .andExpect(content().string(containsString("id=\"report-average\">45.000")))
                 .andExpect(content().string(containsString("/reports/invoices?from=2026-12-08&amp;to=2026-12-09")))
                 .andExpect(content().string(containsString("Doanh thu theo ngày")))
                 .andExpect(content().string(containsString("data-period=\"08/12/2026\"")))
-                .andExpect(content().string(containsString("href=\"/reports/invoices?from=2026-12-08&amp;to=2026-12-08\">0 hóa đơn</a>")))
+                .andExpect(content().string(containsString("href=\"/reports/invoices?from=2026-12-09&amp;to=2026-12-09\">2 hóa đơn</a>")))
                 .andExpect(content().string(containsString("data-invoices-url=\"/reports/invoices?from=2026-12-09&amp;to=2026-12-09\"")))
                 .andExpect(content().string(containsString("--bar-height: 100%")))
                 .andExpect(content().string(containsString("/js/revenue-chart.js")));
@@ -116,7 +116,7 @@ class SalesReportViewTest {
         mvc.perform(dailyRequest())
                 .andExpect(status().isOk())
                 .andExpect(content().string(stringContainsInOrder("id=\"daily-revenue\"",
-                        "<time datetime=\"2027-01-02\">02/01/2027</time>", ">0,00 ₫</td>",
+                        "<time datetime=\"2027-01-02\">02/01/2027</time>", ">0 ₫</td>",
                         "<time datetime=\"2027-01-03\">03/01/2027</time>", ">5.000,50 ₫</td>")));
     }
 
@@ -126,7 +126,7 @@ class SalesReportViewTest {
 
         mvc.perform(dailyRequest())
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("id=\"report-revenue\">90.000,00")));
+                .andExpect(content().string(containsString("id=\"report-revenue\">90.000")));
     }
 
     private void dailyReport() {
@@ -217,7 +217,7 @@ class SalesReportViewTest {
                 .andExpect(content().string(containsString("Thu ngân 1")))
                 .andExpect(content().string(containsString("CA-01")))
                 .andExpect(content().string(containsString("CA-02")))
-                .andExpect(content().string(containsString("id=\"report-revenue\">90.000,00")))
+                .andExpect(content().string(containsString("id=\"report-revenue\">90.000")))
                 .andExpect(content().string(containsString("/reports?from=2026-12-08&amp;to=2026-12-09")));
     }
 

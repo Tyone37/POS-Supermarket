@@ -12,9 +12,9 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import pos.entity.AccountEntity;
 
 /** Read-only presentation data. No changes to sale, payment or shift transactions. */
-@ControllerAdvice(assignableTypes = {PosController.class, PromotionController.class,
+@ControllerAdvice(assignableTypes = {PosController.class, PromotionController.class, RegisterController.class,
         UiNavigationController.class, ManagerOrderController.class, ShiftClosingController.class, ShiftHistoryController.class,
-        InvoiceSearchController.class, ProductEditController.class, SalesReportController.class, ReturnController.class})
+        InvoiceSearchController.class, ProductEditController.class, SalesReportController.class, ReturnController.class, WorkspaceOverviewController.class})
 public class UiViewAdvice {
     private final EntityManager em;
     public UiViewAdvice(EntityManager em) { this.em = em; }
@@ -28,8 +28,11 @@ public class UiViewAdvice {
         String name = account.getFullName();
         model.addAttribute("uiDisplayName", name);
         String[] words = name.replaceAll("\\s*\\([^)]*\\)\\s*$", "").trim().split("\\s+");
-        model.addAttribute("uiInitials", Arrays.stream(words).skip(Math.max(0, words.length - 2))
-                .map(word -> word.substring(0, 1)).collect(Collectors.joining()).toUpperCase());
+        String initials = Arrays.stream(words).filter(word -> !word.isEmpty())
+                .skip(Math.max(0, words.length - 2))
+                .map(word -> word.substring(0, 1)).collect(Collectors.joining()).toUpperCase();
+        model.addAttribute("uiInitials", initials.isEmpty() && !name.isBlank()
+                ? name.trim().substring(0, 1).toUpperCase() : initials);
         if (request.getRequestURI().equals(request.getContextPath() + "/products")) {
             model.addAttribute("uiProductCount", em.createQuery("select count(p) from ProductEntity p", Long.class).getSingleResult());
             model.addAttribute("uiActiveProducts", em.createQuery("select count(p) from ProductEntity p where p.status='ACTIVE'", Long.class).getSingleResult());

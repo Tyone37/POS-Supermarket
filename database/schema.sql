@@ -248,6 +248,9 @@ CREATE TABLE return_receipts (
  approved_version INT NULL,
  approved_by BIGINT UNSIGNED NULL,
  approved_at DATETIME(3) NULL,
+ rejected_by BIGINT UNSIGNED NULL,
+ rejected_at DATETIME(3) NULL,
+ rejection_reason VARCHAR(255) NULL,
  return_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
  bank_funding_amount DECIMAL(18,2) NOT NULL DEFAULT 0,
  replacement_total DECIMAL(18,2) NOT NULL DEFAULT 0,
@@ -258,15 +261,21 @@ CREATE TABLE return_receipts (
  KEY idx_return_shift_status (shift_id,status),
  FOREIGN KEY (cashier_id) REFERENCES accounts(id) ON DELETE RESTRICT,
  FOREIGN KEY (approved_by) REFERENCES accounts(id) ON DELETE RESTRICT,
+ FOREIGN KEY (rejected_by) REFERENCES accounts(id) ON DELETE RESTRICT,
  FOREIGN KEY (shift_id) REFERENCES shifts(id) ON DELETE RESTRICT,
- CONSTRAINT ck_return_status CHECK (status IN ('DRAFT','APPROVED','BANK_PENDING','BANK_PAID','COMPLETED','CANCELLED')),
+ CONSTRAINT ck_return_status CHECK (status IN ('DRAFT','APPROVED','BANK_PENDING','BANK_PAID','COMPLETED','CANCELLED','REJECTED')),
  CONSTRAINT ck_return_workflow CHECK (request_key IS NULL OR
    (request_fingerprint IS NOT NULL AND cashier_id IS NOT NULL AND shift_id IS NOT NULL AND reason IS NOT NULL AND draft_version > 0)),
  CONSTRAINT ck_return_approval CHECK (
    (approved_version IS NULL AND approved_by IS NULL AND approved_at IS NULL
-     AND (request_key IS NULL OR status IN ('DRAFT','CANCELLED')))
+     AND (request_key IS NULL OR status IN ('DRAFT','CANCELLED','REJECTED')))
    OR (approved_version IS NOT NULL AND approved_by IS NOT NULL AND approved_at IS NOT NULL
      AND approved_version=draft_version AND approved_at>=created_at AND status<>'DRAFT')),
+ CONSTRAINT ck_return_rejection CHECK (
+   (status='REJECTED' AND request_key IS NOT NULL AND approved_version IS NULL
+     AND rejected_by IS NOT NULL AND rejected_at IS NOT NULL AND rejected_at>=created_at
+     AND rejection_reason IS NOT NULL AND TRIM(rejection_reason)<>'')
+   OR (status<>'REJECTED' AND rejected_by IS NULL AND rejected_at IS NULL AND rejection_reason IS NULL)),
  CONSTRAINT ck_return_amounts CHECK (bank_funding_amount >= 0 AND return_amount >= bank_funding_amount AND replacement_total >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

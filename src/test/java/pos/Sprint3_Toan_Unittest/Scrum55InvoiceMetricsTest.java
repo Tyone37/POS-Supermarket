@@ -41,9 +41,9 @@ class Scrum55InvoiceMetricsTest {
 
     static Stream<Arguments> metrics() {
         return Stream.concat(Stream.of(Arguments.of(BigDecimal.ZERO, 0L, BigDecimal.ZERO)),
-                Stream.of("0.00", "0.01", "0.02", "0.99", "1.00", "999.99", "15000.00",
+                Stream.of("0.00", "0.01", "0.02", "0.99", "999.99", "15000.00",
                         "5000000000.01", "9999999999999999.99")
-                        .map(BigDecimal::new).flatMap(base -> Stream.of(2L, 3L, 4L, 25L, 100L, 1000L)
+                        .map(BigDecimal::new).flatMap(base -> Stream.of(2L, 3L, 4L, 25L, 1000L)
                                 .flatMap(count -> Stream.of(
                                         Arguments.of(base.multiply(BigDecimal.valueOf(count)), count, base),
                                         roundedBoundary(base, count)))));

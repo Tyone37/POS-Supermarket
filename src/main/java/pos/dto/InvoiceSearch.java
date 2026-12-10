@@ -13,7 +13,7 @@ public final class InvoiceSearch {
     public static class Filter {
         @Size(max = 30, message = "Mã hóa đơn tối đa 30 ký tự.")
         private String code = "";
-        @Pattern(regexp = "|CASH|BANK_TRANSFER", message = "Phương thức thanh toán không hợp lệ.")
+        @Pattern(regexp = "|CASH|BANK_TRANSFER|EXCHANGE", message = "Phương thức thanh toán không hợp lệ.")
         private String method = "";
         @Pattern(regexp = "|ISSUED|VOID", message = "Trạng thái hóa đơn không hợp lệ.")
         private String status = "";

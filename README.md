@@ -51,8 +51,10 @@ Các trang workspace điều hướng tới nghiệp vụ theo role.
 | Vai trò | Màn hình |
 |---|---|
 | CASHIER | /shifts, /sales và hóa đơn do mình phát hành |
-| MANAGER | /products và xem hóa đơn |
-| ADMIN | /accounts |
+| MANAGER | /dashboard, /products, /promotions, /orders, /invoices, /shifts/history, /reports và /returns/approvals |
+| ADMIN | /accounts, /permissions, /invoices và /shifts/history |
+
+Quản lý mở `/dashboard` sau khi đăng nhập để xem số liệu theo giờ Việt Nam. Trang `/permissions` là ma trận tra cứu theo vai trò cho quản trị viên, dùng chung quy tắc với Spring Security.
 
 Phạm vi hiện tại có: tạo sản phẩm/ảnh HTTPS, xem/mở ca, tạo DRAFT theo request key, quét/tìm/gộp hàng,
 đổi lượng/xóa có xác nhận, hủy với lý do, checkout CASH/BANK_TRANSFER, invoice snapshot và xem/in.

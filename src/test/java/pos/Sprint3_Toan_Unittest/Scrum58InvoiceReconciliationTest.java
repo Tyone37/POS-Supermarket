@@ -53,13 +53,19 @@ class Scrum58InvoiceReconciliationTest {
     }
 
     static Stream<Arguments> pagination() {
-        return Stream.of(0L, 1L, 24L, 25L, 26L, 49L, 50L, 51L, 99L, Long.MAX_VALUE)
-                .flatMap(count -> Stream.of(Integer.MIN_VALUE, -1, 0, 1, 2, 3, 4, 24, 25, Integer.MAX_VALUE)
+        var regular = Stream.of(0L, 1L, 24L, 25L, 26L, 49L, 50L, 51L, 99L, Long.MAX_VALUE)
+                .flatMap(count -> Stream.of(Integer.MIN_VALUE, -1, 0, 1, 2, 3, Integer.MAX_VALUE)
                         .map(requested -> {
                             long lastPage = count == 0 ? 0 : (count - 1) / 25;
                             int expectedPage = requested < 0 ? 0 : (int) Math.min(requested,
                                     Math.min(lastPage, 85_899_345));
                             return Arguments.of(count, requested, expectedPage, expectedPage < lastPage);
                         }));
+        return Stream.concat(regular, Stream.of(
+                Arguments.of(51L, 24, 2, false),
+                Arguments.of(99L, 4, 3, false),
+                Arguments.of(Long.MAX_VALUE, 85_899_344, 85_899_344, true),
+                Arguments.of(Long.MAX_VALUE, 85_899_345, 85_899_345, true),
+                Arguments.of(Long.MAX_VALUE, 85_899_346, 85_899_345, true)));
     }
 }

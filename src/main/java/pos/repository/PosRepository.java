@@ -105,6 +105,47 @@ public class PosRepository {
         return query("select r from RegisterEntity r where r.status='ACTIVE' order by r.code",
                 RegisterEntity.class).getResultList().stream().map(this::map).toList();
     }
+    public List<Map<String, Object>> allRegisters() {
+        var openByRegister = new LinkedHashMap<Long, String>();
+        for (Object[] row : query("select s.registerId, s.shiftNo from ShiftEntity s where s.status='OPEN'",
+                Object[].class).getResultList()) {
+            openByRegister.put(((Number) row[0]).longValue(), (String) row[1]);
+        }
+        return query("select r from RegisterEntity r order by r.code, r.id", RegisterEntity.class)
+                .getResultList().stream().map(r -> {
+                    var row = map(r);
+                    String openShiftNo = openByRegister.get(r.getId());
+                    row.put("open_shift", openShiftNo != null);
+                    row.put("open_shift_no", openShiftNo);
+                    return row;
+                }).toList();
+    }
+    public Optional<Map<String, Object>> registerById(long id, boolean lock) {
+        return find(RegisterEntity.class, id, lock).map(this::map);
+    }
+    public boolean registerCodeExists(String code, Long excludeId) {
+        return !query("select r.id from RegisterEntity r where upper(r.code)=upper(:code) and (:exclude is null or r.id<>:exclude)",
+                Long.class, "code", code, "exclude", excludeId).setMaxResults(1).getResultList().isEmpty();
+    }
+    public long createRegister(String code, String name) {
+        var r = new RegisterEntity();
+        r.setCode(code);
+        r.setName(name);
+        r.setStatus("ACTIVE");
+        em.persist(r);
+        em.flush();
+        return r.getId();
+    }
+    public void updateRegisterName(long id, String name) {
+        var r = em.find(RegisterEntity.class, id);
+        r.setName(name);
+        em.flush();
+    }
+    public void changeRegisterStatus(long id, String status) {
+        var r = em.find(RegisterEntity.class, id);
+        r.setStatus(status);
+        em.flush();
+    }
 
     public long createAccount(String username, String hash, String name, long role, Object now) {
         var a = new AccountEntity();
@@ -121,6 +162,14 @@ public class PosRepository {
     public void lockAccount(long id, Object now) {
         var a = em.find(AccountEntity.class, id);
         a.setStatus("LOCKED"); a.setUpdatedAt((Timestamp) now);
+    }
+    public boolean accountHasOpenShift(long accountId) {
+        return !query("select s.id from ShiftEntity s, EmployeeEntity e where s.employeeId=e.id and e.accountId=:id and s.status='OPEN'",
+                Long.class, "id", accountId).setMaxResults(1).getResultList().isEmpty();
+    }
+    public boolean registerHasOpenShift(long registerId) {
+        return !query("select s.id from ShiftEntity s where s.registerId=:id and s.status='OPEN'",
+                Long.class, "id", registerId).setMaxResults(1).getResultList().isEmpty();
     }
     public Optional<Map<String, Object>> employee(long account) {
         return query("select e from EmployeeEntity e where e.accountId=:id and e.status='ACTIVE'",
@@ -255,6 +304,10 @@ public class PosRepository {
         return query("select count(oi) from OrderItemEntity oi where oi.productId=:id",
                 Long.class, "id", productId).getSingleResult() > 0;
     }
+    public boolean productHasReturnReplacement(long productId) {
+        return query("select count(rr) from ReturnReplacementEntity rr where rr.productId=:id",
+                Long.class, "id", productId).getSingleResult() > 0;
+    }
     public void deleteProduct(long productId) {
         em.createQuery("delete from PromotionProductEntity pp where pp.productId=:id")
                 .setParameter("id", productId).executeUpdate();
@@ -279,6 +332,8 @@ public class PosRepository {
         return !query("select i.id from OrderItemEntity i where i.productId=:id", Long.class, "id", id)
                 .setMaxResults(1).getResultList().isEmpty()
                 || !query("select m.id from InventoryMovementEntity m where m.productId=:id", Long.class, "id", id)
+                .setMaxResults(1).getResultList().isEmpty()
+                || !query("select rr.id from ReturnReplacementEntity rr where rr.productId=:id", Long.class, "id", id)
                 .setMaxResults(1).getResultList().isEmpty();
     }
 

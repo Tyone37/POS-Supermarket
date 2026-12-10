@@ -36,7 +36,7 @@ public class ShiftClosingService {
         var actor = PosSupport.actor(db, username, "CASHIER");
         long accountId = PosSupport.id(actor, "id");
         var shift = openShift(accountId);
-        if (reviewed == null || reviewed.shiftId() != PosSupport.id(shift, "id")) {
+        if (reviewed == null || reviewed.actualCash() == null || reviewed.shiftId() != PosSupport.id(shift, "id")) {
             throw new BusinessException("Ca cần kết thúc đã thay đổi. Vui lòng xem lại số liệu.");
         }
         var current = calculate(shift, accountId,

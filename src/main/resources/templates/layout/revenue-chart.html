@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section class="card revenue-chart" aria-labelledby="revenue-chart-title"
+         th:fragment="chart(summary, title)" th:if="${summary != null and summary.totals.invoiceCount > 0}" data-revenue-chart>
+  <div class="cardhead">
+    <div>
+      <h2 id="revenue-chart-title" th:text="${title}"></h2>
+      <p>Giờ Việt Nam · Di chuột hoặc chọn từng mốc để xem chi tiết doanh thu và hóa đơn.</p>
+    </div>
+    <span class="revenue-chart-legend" aria-hidden="true">
+      <span class="revenue-chart-legend-dot"></span>
+      Xu hướng doanh thu
+    </span>
+  </div>
+  <div class="revenue-chart-selection" aria-live="polite" th:with="latest=${summary.points[#lists.size(summary.points) - 1]}">
+    <span class="revenue-chart-period-pill">
+      <span class="revenue-chart-period-dot" aria-hidden="true"></span>
+      <strong data-revenue-period th:text="${#temporals.format(latest.from, 'dd/MM/yyyy') +
+          (latest.from == latest.to ? '' : ' – ' + #temporals.format(latest.to, 'dd/MM/yyyy'))}"></strong>
+    </span>
+    <span class="revenue-chart-metric number" data-revenue-value th:text="${#strings.replace(#numbers.formatDecimal(latest.revenue,1,'POINT',2,'COMMA'), ',00', '')} + ' ₫'"></span>
+    <a class="link revenue-chart-invoices-link" data-revenue-count
+       th:href="@{/reports/invoices(from=${latest.from},to=${latest.to})}"
+       th:text="${latest.invoiceCount} + ' hóa đơn'"></a>
+  </div>
+  <div class="revenue-chart-plot">
+    <div class="revenue-chart-axis" aria-hidden="true">
+      <span th:text="${#strings.replace(#numbers.formatDecimal(summary.peak,1,'POINT',2,'COMMA'), ',00', '')} + ' ₫'"></span>
+      <span th:text="${#numbers.formatDecimal(summary.peak / 2,1,'POINT',0,'COMMA')} + ' ₫'"></span>
+      <span>0 ₫</span>
+    </div>
+    <div class="revenue-chart-scroll">
+      <div class="revenue-chart-canvas" data-revenue-canvas>
+        <div class="revenue-chart-tooltip" data-revenue-tooltip aria-hidden="true" hidden>
+          <span class="revenue-tooltip-date" data-tooltip-date></span>
+          <strong class="revenue-tooltip-amount number" data-tooltip-amount></strong>
+          <span class="revenue-tooltip-count" data-tooltip-count></span>
+        </div>
+        <div class="revenue-chart-bars">
+          <button class="revenue-chart-point" type="button" th:each="point, state : ${summary.points}"
+                  th:with="period=${#temporals.format(point.from, 'dd/MM/yyyy') +
+                      (point.from == point.to ? '' : ' – ' + #temporals.format(point.to, 'dd/MM/yyyy'))},
+                      amount=${#strings.replace(#numbers.formatDecimal(point.revenue,1,'POINT',2,'COMMA'), ',00', '')} + ' ₫',
+                      count=${point.invoiceCount} + ' hóa đơn'"
+                  th:style="'--bar-height: ' + ${point.height} + '%; --bar-index: ' + ${state.index}"
+                  th:attr="data-period=${period},data-amount=${amount},data-count=${count},data-height=${point.height},
+                           data-invoices-url=@{/reports/invoices(from=${point.from},to=${point.to})},
+                           aria-pressed=${state.last},aria-label=${period + ': ' + amount + ', ' + count},
+                           title=${period + ': ' + amount + ', ' + count}">
+            <span class="revenue-chart-track" aria-hidden="true">
+              <span class="revenue-chart-guide"></span>
+              <span class="revenue-chart-bar" th:style="'--bar-height: ' + ${point.height} + '%'"></span>
+            </span>
+            <span class="revenue-chart-label" aria-hidden="true" th:text="${#temporals.format(point.from, 'dd/MM')}"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

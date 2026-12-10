@@ -5,7 +5,7 @@ function parseMoneyInput(value: string): string | null {
   const million = text.match(/^(.*?)(?:tr|trieu)$/);
   if (million) {
     let base = million[1];
-    if (/^\d{1,3}(?:\.\d{3})+$/.test(base)) base = base.replace(/\./g, '');
+    if (/^\d{1,3}(?:\.\d{3}){2,}$/.test(base) || (base.includes(',') && /^\d{1,3}(?:\.\d{3})+,/.test(base))) base = base.replace(/\./g, '');
     const parts = base.match(/^(\d+)(?:[.,](\d{1,6}))?$/);
     if (!parts) return null;
     return (BigInt(parts[1]) * 1000000n + BigInt((parts[2] ?? '').padEnd(6, '0') || '0')).toString();
@@ -21,12 +21,19 @@ function parseMoneyInput(value: string): string | null {
     input.type = 'text'; input.inputMode = 'text'; input.autocomplete = 'off'; input.maxLength = 40;
     input.classList.add('money-input');
     let previousFormatted = '';
+    let lastPasteDigitsOnly = false;
+    input.addEventListener('paste', event => {
+      const pasted = event.clipboardData?.getData('text')?.trim() ?? '';
+      lastPasteDigitsOnly = /^\d+$/.test(pasted);
+    });
     const update = (event?: Event): void => {
       let raw = input.value;
       const position = input.selectionStart ?? raw.length;
       const digitsBefore = raw.slice(0, position).replace(/\D/g, '').length;
+      const isDigitsPaste = event instanceof InputEvent && event.inputType === 'insertFromPaste' && lastPasteDigitsOnly;
+      lastPasteDigitsOnly = false;
       if (event instanceof InputEvent && previousFormatted.includes('.') && /^[\d.]+$/.test(raw)
-          && (/^\d+$/.test(event.data ?? '') || event.inputType.startsWith('delete'))) raw = raw.replace(/\./g, '');
+          && (/^\d+$/.test(event.data ?? '') || event.inputType.startsWith('delete') || isDigitsPaste)) raw = raw.replace(/\./g, '');
       const amount = parseMoneyInput(raw);
       input.setCustomValidity(amount === null
         ? (raw || input.required ? 'Nhập số tiền nguyên, ví dụ 1.000 hoặc 1tr.' : '')

@@ -135,13 +135,23 @@ public class PromotionService {
         if (!startsAt.before(endsAt)) {
             throw new BusinessException("Thời gian kết thúc phải sau thời gian bắt đầu.");
         }
+        if (!endsAt.after(now)) {
+            throw new BusinessException("Thời gian kết thúc phải sau thời điểm hiện tại.");
+        }
         if (requireFutureStart && startsAt.before(now)) {
             throw new BusinessException("Thời gian bắt đầu phải từ hiện tại trở đi.");
         }
 
-        String applyScope = "ORDER".equalsIgnoreCase(form.applyScope()) ? "ORDER" : "PRODUCT";
+        String rawScope = form.applyScope() == null || form.applyScope().isBlank() ? "PRODUCT" : form.applyScope().strip().toUpperCase(Locale.ROOT);
+        if (!"PRODUCT".equals(rawScope) && !"ORDER".equals(rawScope)) {
+            throw new BusinessException("Phạm vi áp dụng khuyến mãi không hợp lệ.");
+        }
+        String applyScope = rawScope;
+        if ("ORDER".equals(applyScope) && form.minQuantity() != null && form.minQuantity() <= 0) {
+            throw new BusinessException("Số lượng tối thiểu phải lớn hơn 0.");
+        }
         int minQuantity = "ORDER".equals(applyScope)
-                ? (form.minQuantity() != null && form.minQuantity() > 0 ? form.minQuantity() : 3)
+                ? (form.minQuantity() != null ? form.minQuantity() : 3)
                 : 0;
 
         List<Long> rawIds = form.productIds();

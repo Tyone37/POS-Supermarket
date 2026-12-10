@@ -9,7 +9,8 @@ public final class Returns {
 
     public enum Status {
         DRAFT("Chờ duyệt"), APPROVED("Đã duyệt"), BANK_PENDING("Chờ hoàn khoản"),
-        BANK_PAID("Đã hoàn khoản · chờ hoàn tất"), COMPLETED("Hoàn tất"), CANCELLED("Đã hủy");
+        BANK_PAID("Đã hoàn khoản · chờ hoàn tất"), COMPLETED("Hoàn tất"), CANCELLED("Đã hủy"),
+        REJECTED("Đã từ chối");
 
         private final String label;
 
@@ -48,7 +49,8 @@ public final class Returns {
     public record Receipt(long id, long invoiceId, String invoiceNo, String number, String cashierName,
                           int version, Status status, String reason, BigDecimal returnAmount, BigDecimal replacementTotal,
                           Settlement settlement, Long replacementInvoiceId, Long approvedBy, String managerName,
-                          String bankReference, Timestamp completedAt) { }
+                          String bankReference, Timestamp completedAt, String rejectionReason,
+                          String rejectedByName, Timestamp rejectedAt) { }
 
     public record Detail(Receipt receipt, List<ReturnLine> returned, List<Replacement> replacements,
                          boolean canConfirmBank, boolean canInitiateBank) { }

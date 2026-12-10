@@ -379,14 +379,23 @@ public class SaleService {
         if (reference != null && db.referenceExists(reference)) {
             throw new BusinessException("Mã tham chiếu đã được sử dụng cho giao dịch khác.");
         }
-        for (var item : items) {
+        var sortedItems = items.stream()
+                .sorted(java.util.Comparator.comparingLong(item -> PosSupport.id(item, "product_id")))
+                .toList();
+        var validated = new java.util.ArrayList<Map.Entry<Map<String, Object>, Map<String, Object>>>(sortedItems.size());
+        for (var item : sortedItems) {
             var product = db.product(PosSupport.id(item, "product_id"), true).orElseThrow();
             if (!"ACTIVE".equals(product.get("status"))) {
                 throw new BusinessException("Đơn có sản phẩm đã ngừng bán.");
             }
             BigDecimal quantity = (BigDecimal) item.get("quantity");
             available(product, quantity);
-            db.deductStock(PosSupport.id(product, "id"), quantity, now);
+            validated.add(Map.entry(item, product));
+        }
+        for (var entry : validated) {
+            var item = entry.getKey();
+            var product = entry.getValue();
+            db.deductStock(PosSupport.id(product, "id"), (BigDecimal) item.get("quantity"), now);
             db.movement(item, now);
         }
         long payment = db.createPayment(orderId, method, "SUCCESS", due, received, received.subtract(due), key,
@@ -630,7 +639,7 @@ public class SaleService {
                     int min = promo.get("min_quantity") instanceof Number n ? n.intValue() : 0;
                     BigDecimal qty = items.stream().map(i -> (BigDecimal) i.get("quantity")).reduce(BigDecimal.ZERO, BigDecimal::add);
                     if ("ENABLED".equals(promo.get("lifecycle_status"))
-                            && now.after((java.sql.Timestamp) promo.get("starts_at"))
+                            && !now.before((java.sql.Timestamp) promo.get("starts_at"))
                             && now.before((java.sql.Timestamp) promo.get("ends_at"))
                             && qty.compareTo(BigDecimal.valueOf(min)) >= 0) {
                         BigDecimal amount = orderGrossSubtotal(items).multiply((BigDecimal) promo.get("discount_percent"))
@@ -700,7 +709,7 @@ public class SaleService {
                 newPromoCode = (String) promo.get("code");
                 newPromoName = (String) promo.get("name");
                 BigDecimal percent = (BigDecimal) promo.get("discount_percent");
-                newDiscount = gross.multiply(percent).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+                newDiscount = gross.multiply(percent).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP).setScale(2);
             }
             BigDecimal newLineTotal = gross.subtract(newDiscount);
 

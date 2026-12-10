@@ -72,18 +72,21 @@ public class PosController {
             model.addAttribute("error", ex.getMessage());
             model.addAttribute("openingCash", openingCash);
             model.addAttribute("registerId", registerId);
-            model.addAttribute("requestKey", openRequestKey);
             return shifts(actor, model);
         }
     }
 
     @GetMapping("/products")
     public String products(@RequestParam(defaultValue = "") String q,
-                           @RequestParam(required = false) Long category, Model model) {
-        model.addAttribute("products", catalog.search(q, category, false));
+                           @RequestParam(required = false) Long category,
+                           @RequestParam(defaultValue = "") String status, Model model) {
+        model.addAttribute("products", status.isBlank()
+                ? catalog.search(q, category, false)
+                : catalog.searchByStatus(q, category, status));
         model.addAttribute("categories", catalog.categories());
         model.addAttribute("units", catalog.units());
         model.addAttribute("q", q);
+        model.addAttribute("status", status);
         return "pos/products";
     }
 
@@ -98,7 +101,7 @@ public class PosController {
             response.setStatus(400);
             model.addAttribute("error", ex instanceof BusinessException ? ex.getMessage() : "Mã vạch hoặc SKU đã tồn tại.");
             model.addAttribute("form", form);
-            return products("", null, model);
+            return products("", null, "", model);
         }
     }
 
@@ -111,10 +114,7 @@ public class PosController {
 
     @GetMapping("/products/{id}/delete")
     public String deleteProductConfirm(@PathVariable long id, Model model) {
-        var target = catalog.stoppedProducts("").stream()
-                .filter(row -> ((Number) row.get("id")).longValue() == id)
-                .findFirst()
-                .orElseThrow(() -> new BusinessException("Chỉ được xóa sản phẩm đã ngừng bán."));
+        var target = catalog.stoppedProduct(id);
         return confirm(model, "Xóa vĩnh viễn sản phẩm " + target.get("name") + "?",
                 "/products/" + id + "/delete", "/products/delete", null);
     }
@@ -161,19 +161,30 @@ public class PosController {
     public String lockConfirm(Principal actor, @PathVariable long id, Model model) {
         var target = accounts.list(actor.getName()).stream().filter(row -> ((Number) row.get("id")).longValue() == id)
                 .findFirst().orElseThrow(() -> new BusinessException("Tài khoản không tồn tại."));
+        if (actor.getName().equals(target.get("username"))) {
+            throw new BusinessException("Không thể tự khóa tài khoản đang sử dụng.");
+        }
+        if ("LOCKED".equals(target.get("status"))) {
+            throw new BusinessException("Tài khoản này đã bị khóa trước đó.");
+        }
         return confirm(model, "Khóa tài khoản " + target.get("username") + "?", "/accounts/" + id + "/lock", "/accounts", null);
     }
 
     @PostMapping("/accounts/{id}/lock")
-    public String lock(Principal actor, @PathVariable long id, @RequestParam(defaultValue = "false") boolean confirmed) {
+    public String lock(Principal actor, @PathVariable long id, @RequestParam(defaultValue = "false") boolean confirmed,
+                       RedirectAttributes flash) {
         accounts.lock(actor.getName(), id, confirmed);
+        flash.addFlashAttribute("message", "Đã khóa tài khoản thành công.");
         return "redirect:/accounts";
     }
 
     @GetMapping("/sales")
-    public String sales(Principal actor, Model model) {
+    public String sales(Principal actor, Model model, RedirectAttributes flash) {
         var current = shifts.current(actor.getName());
-        if (current.isEmpty() || !"OPEN".equals(current.get().get("status"))) { return "redirect:/shifts"; }
+        if (current.isEmpty() || !"OPEN".equals(current.get().get("status"))) {
+            flash.addFlashAttribute("error", "Vui lòng mở ca làm việc trước khi xem Đơn hàng.");
+            return "redirect:/shifts";
+        }
         model.addAttribute("orders", sales.list(actor.getName()));
         model.addAttribute("shift", current.get());
         return "pos/orders";
@@ -360,14 +371,41 @@ public class PosController {
         try {
             return "redirect:/invoices/" + sales.pay(actor.getName(), id, form);
         } catch (BusinessException | DataIntegrityViolationException ex) {
-            response.setStatus(400);
-            model.addAttribute("error", ex instanceof BusinessException ? ex.getMessage()
-                    : "Mã tham chiếu hoặc mã yêu cầu đã được sử dụng. Vui lòng kiểm tra lại giao dịch.");
-            model.addAttribute("paymentForm", form);
-            if (!Boolean.TRUE.equals(sales.view(actor.getName(), id).get("shift_open"))) {
+            String errorMessage = ex instanceof BusinessException ? ex.getMessage()
+                    : "Mã tham chiếu hoặc mã yêu cầu đã được sử dụng. Vui lòng kiểm tra lại giao dịch.";
+            var order = sales.view(actor.getName(), id);
+            if (!Boolean.TRUE.equals(order.get("shift_open"))) {
+                response.setStatus(400);
+                model.addAttribute("error", errorMessage);
                 return "pos/error";
             }
-            return checkout(actor, id, model, flash);
+            if (Boolean.TRUE.equals(order.get("promotion_removed"))) {
+                flash.addFlashAttribute("error", errorMessage);
+                flash.addFlashAttribute("message", "Mã khuyến mãi đã hết hạn. Đã gỡ và tính lại số tiền; vui lòng kiểm tra đơn trước khi thanh toán.");
+                return "redirect:/sales/" + id;
+            }
+            if ("DRAFT".equals(order.get("status"))) {
+                var issues = sales.checkoutIssues(actor.getName(), id);
+                if (!issues.isEmpty()) {
+                    flash.addFlashAttribute("error", errorMessage);
+                    flash.addFlashAttribute("checkoutIssues", issues);
+                    return "redirect:/sales/" + id;
+                }
+            }
+            response.setStatus(400);
+            model.addAttribute("error", errorMessage);
+            model.addAttribute("paymentForm", form);
+            model.addAttribute("order", order);
+            model.addAttribute("items", sales.items(actor.getName(), id));
+            model.addAttribute("payments", sales.payments(actor.getName(), id));
+            model.addAttribute("invoiceId", sales.invoiceId(actor.getName(), id));
+            model.addAttribute("transfer", transfer);
+            model.addAttribute("configured", transfer.configured());
+            model.addAttribute("qr", transfer.qrUrl((BigDecimal) order.get("total_amount"), order.get("order_no").toString()));
+            model.addAttribute("cashKey", UUID.randomUUID().toString());
+            model.addAttribute("bankKey", UUID.randomUUID().toString());
+            model.addAttribute("failureKey", UUID.randomUUID().toString());
+            return "pos/checkout";
         }
     }
 

@@ -90,6 +90,51 @@ class ReturnServiceTest {
     }
 
     @Test
+    void suggestionsMatchVietnameseNamesAndMixedCaseBarcodesForActiveProducts() {
+        when(pos.account("cashier", false)).thenReturn(of(account(CASHIER, "CASHIER", "ACTIVE")));
+        when(pos.products(null)).thenReturn(List.of(
+                Map.of("status", "ACTIVE", "name", "Bánh Chocopie", "code", "SP-080", "barcode", "BHX-B080"),
+                Map.of("status", "STOPPED", "name", "Bánh Chocopie cũ", "code", "SP-081", "barcode", "BHX-B081")));
+
+        var expected = List.of(new ReturnService.ReplacementSuggestion("SP-080", "Bánh Chocopie", null));
+        assertEquals(expected, service.suggestReplacements("cashier", "banh chocopie"));
+        assertEquals(expected, service.suggestReplacements("cashier", "bhx-b080"));
+        assertTrue(service.suggestReplacements("cashier", "BHX-B081").isEmpty());
+    }
+
+    @Test
+    void managerRejectsDraftWithReasonWithoutRefundOrInventoryMovement() {
+        var receipt = receipt("50.00", "0.00", "0.00");
+        when(returns.receipt(INVOICE, RECEIPT)).thenReturn(of(receipt));
+
+        service.reject("manager", INVOICE, RECEIPT, receipt.version(), "  Hộp đã mở  ");
+
+        assertEquals(Status.REJECTED, receipt.status());
+        assertEquals("Hộp đã mở", receipt.rejectionReason());
+        assertEquals(MANAGER, receipt.rejectedBy());
+        assertEquals(Timestamp.from(DAY_AFTER), receipt.rejectedAt());
+        assertNull(receipt.approvedBy());
+        verify(returns, never()).openRefund(any(), any(), any(), any());
+        verify(returns, never()).restock(any(), any(), any());
+        verify(returns, never()).adjustReservation(anyLong(), any(), any());
+    }
+
+    @Test
+    void rejectsWithoutReasonOrWithStaleVersionAndCannotRejectAnApprovedReceipt() {
+        var receipt = receipt("50.00", "0.00", "0.00");
+        when(returns.receipt(INVOICE, RECEIPT)).thenReturn(of(receipt));
+        int version = receipt.version();
+
+        assertThrows(BusinessException.class, () -> service.reject("manager", INVOICE, RECEIPT, version, "   "));
+        assertThrows(BusinessException.class, () -> service.reject("manager", INVOICE, RECEIPT, version + 1, "Hộp đã mở"));
+        assertEquals(Status.DRAFT, receipt.status());
+        receipt.approve(MANAGER, Timestamp.from(DAY_AFTER), false);
+        assertThrows(BusinessException.class, () -> service.reject("manager", INVOICE, RECEIPT, version, "Hộp đã mở"));
+        assertEquals(Status.APPROVED, receipt.status());
+        assertNull(receipt.rejectionReason());
+    }
+
+    @Test
     void duplicateDraftRequestReturnsSameReceiptWithoutReplacingItsLines() {
         var input = draft(new LineInput(LINE, "1", true, true, true));
         doAnswer(invocation -> {

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pos.dto.Returns;
 import pos.dto.Returns.DraftInput;
@@ -55,6 +56,13 @@ public class ReturnController {
             }
         }
         return "pos/returns";
+    }
+
+    @GetMapping(CASHIER + "/replacement-products")
+    @ResponseBody
+    public List<ReturnService.ReplacementSuggestion> replacementProducts(Principal cashier,
+                                                                        @RequestParam(defaultValue = "") String q) {
+        return returns.suggestReplacements(cashier.getName(), q);
     }
 
     @GetMapping(MANAGER)
@@ -140,6 +148,14 @@ public class ReturnController {
                           @RequestParam Integer version, RedirectAttributes flash) {
         return transition(MANAGER, invoiceId, receiptId, flash, "Đã duyệt phiên bản phiếu.", () ->
                 returns.approve(manager.getName(), invoiceId, receiptId, version));
+    }
+
+    @PostMapping(MANAGER + "/{invoiceId}/{receiptId}/reject")
+    public String reject(Principal manager, @PathVariable long invoiceId, @PathVariable long receiptId,
+                         @RequestParam Integer version, @RequestParam(defaultValue = "") String rejectionReason,
+                         RedirectAttributes flash) {
+        return transition(MANAGER, invoiceId, receiptId, flash, "Đã từ chối phiếu trả / đổi.", () ->
+                returns.reject(manager.getName(), invoiceId, receiptId, version, rejectionReason));
     }
 
     @PostMapping(MANAGER + "/{invoiceId}/{receiptId}/confirm-bank")

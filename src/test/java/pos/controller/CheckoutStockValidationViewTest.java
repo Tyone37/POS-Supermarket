@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,8 @@ import pos.exception.BusinessException;
 import pos.repository.AccountRepository;
 import pos.service.*;
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
@@ -80,6 +83,12 @@ class CheckoutStockValidationViewTest {
                 .andExpect(content().string(containsString("Trong giỏ: 6, khả dụng: 2")))
                 .andExpect(content().string(containsString("Trong giỏ: 1, khả dụng: 0")));
     }
+    @Test void cartRendersOnlyOneDiscountFormAndOneLogoutDialog() throws Exception {
+        String html = mvc.perform(get("/sales/10").with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertEquals(1L, Pattern.compile("action=\"/sales/10/discount/direct\"").matcher(html).results().count());
+        assertEquals(1L, Pattern.compile("id=\"logout-confirmation\"").matcher(html).results().count());
+    }
     @Test void adjustedCartOpensCheckoutWith25000Total() throws Exception {
         order.put("total_amount", new BigDecimal("25000")); order.put("subtotal_amount", new BigDecimal("25000"));
         var line = line(); line.put("quantity", new BigDecimal("5")); line.put("line_total", new BigDecimal("25000"));
@@ -97,6 +106,19 @@ class CheckoutStockValidationViewTest {
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/sales/10"))
                 .andExpect(flash().attribute("error", message));
         assertDraft();
+    }
+    @Test void rejectedTransferKeepsTheBankMethodSelected() throws Exception {
+        when(sales.pay(eq("cashier"), eq(10L), any(Forms.Payment.class)))
+                .thenThrow(new BusinessException("Cần kiểm tra giao dịch ngân hàng."));
+
+        String html = mvc.perform(post("/sales/10/pay").with(user("cashier").roles("CASHIER")).with(csrf())
+                        .param("method", "BANK_TRANSFER").param("received", "50000")
+                        .param("requestKey", "payment-key-123").param("reference", "FT123"))
+                .andExpect(status().isBadRequest()).andExpect(view().name("pos/checkout"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertTrue(Pattern.compile("<input[^>]*id=\"checkout-method-bank\"[^>]*checked=\"checked\"[^>]*>")
+                .matcher(html).find());
     }
     private void assertDraft() { org.junit.jupiter.api.Assertions.assertEquals("DRAFT", order.get("status")); }
     @Test void stoppedProductErrorAppearsOnCartWithoutChangingQuantity() throws Exception {

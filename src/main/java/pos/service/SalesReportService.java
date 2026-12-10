@@ -118,6 +118,9 @@ public class SalesReportService {
     }
 
     private SalesReport.Period period(LocalDate from, LocalDate to) {
+        if (from == null || to == null || from.isAfter(to) || from.getYear() < 1000 || to.getYear() > 9998) {
+            throw new pos.exception.BusinessException("Khoảng thời gian báo cáo không hợp lệ.");
+        }
         return new SalesReport.Period(
                 Timestamp.from(from.atStartOfDay(PosTime.BUSINESS_ZONE).toInstant()),
                 Timestamp.from(to.plusDays(1).atStartOfDay(PosTime.BUSINESS_ZONE).toInstant()));

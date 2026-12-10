@@ -40,23 +40,16 @@ public class SecurityConfig {
             AccountRepository accounts)
             throws Exception {
         http.authenticationProvider(provider)
-                .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/login", "/css/**", "/js/**", "/img/**", "/assets/**", "/demo/**", "/error").permitAll()
-                        .requestMatchers("/workspace/cashier").hasRole("CASHIER")
-                        .requestMatchers("/workspace/manager").hasRole("MANAGER")
-                        .requestMatchers("/workspace/admin").hasRole("ADMIN")
-                        .requestMatchers("/accounts", "/accounts/**").hasRole("ADMIN")
-                        .requestMatchers("/products", "/products/**").hasRole("MANAGER")
-                        .requestMatchers("/shifts/history", "/shifts/history/**").hasAnyRole("MANAGER", "ADMIN")
-                        .requestMatchers("/orders", "/orders/**").hasRole("MANAGER")
-                        .requestMatchers("/promotions", "/promotions/**").hasRole("MANAGER")
-                        .requestMatchers("/reports", "/reports/**").hasRole("MANAGER")
-                        .requestMatchers("/returns/approvals", "/returns/approvals/**").hasRole("MANAGER")
-                        .requestMatchers("/returns", "/returns/**").hasRole("CASHIER")
-                        .requestMatchers("/shifts", "/shifts/**", "/sales", "/sales/**").hasRole("CASHIER")
-                        .requestMatchers("/invoices", "/invoices/**").hasAnyRole("CASHIER", "MANAGER", "ADMIN")
-                        .requestMatchers("/").authenticated()
-                        .anyRequest().denyAll())
+                .authorizeHttpRequests(requests -> {
+                    requests.requestMatchers("/login", "/css/**", "/js/**", "/img/**", "/assets/**", "/demo/**", "/error").permitAll()
+                            .requestMatchers("/workspace/cashier").hasRole("CASHIER")
+                            .requestMatchers("/workspace/manager").hasRole("MANAGER")
+                            .requestMatchers("/workspace/admin").hasRole("ADMIN");
+                    for (var access : WorkspaceAccess.values()) {
+                        requests.requestMatchers(access.paths()).hasAnyRole(access.roles());
+                    }
+                    requests.requestMatchers("/").authenticated().anyRequest().denyAll();
+                })
                 .addFilterBefore(new ActiveAccountFilter(accounts), AuthorizationFilter.class)
                 .formLogin(form -> form.loginPage("/login")
                         .defaultSuccessUrl("/", true)

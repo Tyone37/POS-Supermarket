@@ -80,7 +80,7 @@ class Scrum37DieuChinhSoLuongTest {
                                         "Bánh",
                                         "status",
                                         "ACTIVE",
-                                        "stock_quantity",
+                                        "sale_price", new BigDecimal("20000.00"), "stock_quantity",
                                         new BigDecimal("10"),
                                         "reserved_quantity",
                                         BigDecimal.ZERO,

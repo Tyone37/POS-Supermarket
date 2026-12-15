@@ -28,6 +28,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Isolation;
@@ -299,10 +301,7 @@ class ReturnServiceTest {
         verify(returns, never()).restock(any(), any(), any());
     }
 
-    @Test
-    void exchangeCreatesFullInvoiceWithOnlyCashDifferenceAsTender() {
-        var receipt = receipt("50.00", "0.00", "80.00");
-        replacement("80.00", "2.000");
+    private void prepareExchangeInvoice() {
         when(pos.createOrder(eq(SHIFT), anyString(), eq("exchange:12"), any())).thenReturn(40L);
         var replacementOrderLine = Map.<String, Object>of("id", 41L, "product_id", REPLACEMENT,
                 "quantity", decimal("1.000"), "product_code_snapshot", "P2");
@@ -310,6 +309,53 @@ class ReturnServiceTest {
         when(pos.createPayment(eq(40L), eq("EXCHANGE"), eq("SUCCESS"), any(), any(), any(), anyString(),
                 isNull(), eq(CASHIER), any())).thenReturn(42L);
         when(pos.createInvoice(eq(40L), eq(42L), eq(CASHIER), anyString(), any())).thenReturn(43L);
+    }
+
+    @ParameterizedTest(name = "cash {0}, verified {1}, accepted {2}")
+    @CsvSource({"304999,true,false", "305000,true,true", "305001,true,false",
+            "305000,false,false", "'',true,false", "-1,true,false"})
+    void verifiesExchangeCashBeforePosting(String received, boolean verified, boolean accepted) {
+        var line = new OriginalLine(LINE, PRODUCT, "P1", "Gạo", "KG", 3,
+                decimal("1.000"), decimal("115000.00"));
+        var item = new ReturnItemEntity(RECEIPT, new ReturnLine(line, decimal("1.000"), decimal("115000.00")));
+        when(returns.lockSource(INVOICE)).thenReturn(of(new Source(INVOICE, "HD-RETURN", ORDER,
+                Timestamp.from(SALE_TIME), decimal("115000.00"), decimal("0.00"))));
+        when(returns.originalLines(ORDER)).thenReturn(List.of(line));
+        when(returns.items(RECEIPT)).thenReturn(List.of(item));
+        var receipt = receipt("115000.00", "0.00", "420000.00");
+        replacement("420000.00", "2.000");
+        prepareExchangeInvoice();
+        service.approve("manager", INVOICE, RECEIPT, 1);
+
+        if (accepted) {
+            service.finish("cashier", INVOICE, RECEIPT, 1, received, verified);
+            assertEquals(Status.COMPLETED, receipt.status());
+            verify(returns).restock(eq(item), eq(line), any());
+            verify(pos).deductStock(eq(REPLACEMENT), eq(decimal("1.000")), any());
+            verify(pos).createPayment(eq(40L), eq("EXCHANGE"), eq("SUCCESS"), eq(decimal("305000.00")),
+                    eq(decimal("305000.00")), eq(BigDecimal.ZERO), eq("exchange:12"), isNull(), eq(CASHIER), any());
+            verify(pos).createInvoice(eq(40L), eq(42L), eq(CASHIER), anyString(), any());
+            return;
+        }
+
+        var error = assertThrows(BusinessException.class,
+                () -> service.finish("cashier", INVOICE, RECEIPT, 1, received, verified));
+        assertEquals(verified ? "Nhập đúng số tiền mặt chênh lệch của phiếu."
+                : "Thu ngân phải xác nhận tiền mặt thực tế.", error.getMessage());
+        assertEquals(Status.APPROVED, receipt.status());
+        verify(returns, never()).restock(any(), any(), any());
+        verify(returns, never()).openRefund(any(), any(), any(), any());
+        verify(pos, never()).deductStock(anyLong(), any(), any());
+        verify(pos, never()).createOrder(anyLong(), any(), any(), any());
+        verify(pos, never()).createPayment(anyLong(), any(), any(), any(), any(), any(), any(), any(), any(), any());
+        verify(pos, never()).createInvoice(anyLong(), anyLong(), anyLong(), any(), any());
+    }
+
+    @Test
+    void exchangeCreatesFullInvoiceWithOnlyCashDifferenceAsTender() {
+        var receipt = receipt("50.00", "0.00", "80.00");
+        replacement("80.00", "2.000");
+        prepareExchangeInvoice();
 
         service.approve("manager", INVOICE, RECEIPT, 1);
         assertThrows(BusinessException.class, () -> service.finish("cashier", INVOICE, RECEIPT, 1, "80.00", true));

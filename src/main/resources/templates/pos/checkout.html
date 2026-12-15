@@ -44,6 +44,7 @@
       <form th:action="@{/sales/{id}/pay(id=${order.id})}" method="post" class="formgrid" id="cash-form" th:data-total="${order.total_amount}">
         <input type="hidden" name="method" value="CASH">
         <input type="hidden" name="requestKey" th:value="${cashKey}">
+        <input type="hidden" name="expectedTotal" th:value="${order.total_amount}">
         <div class="field span2">
           <label for="cashReceived">Tiền khách đưa <span class="currency-unit">VNĐ</span> *</label>
           <input id="cashReceived" name="received" type="number" min="0" step="1" max="9999999999999999" th:value="${paymentForm?.method == 'CASH' ? paymentForm.received : ''}" placeholder="Nhập số tiền nhận được" required>
@@ -103,6 +104,7 @@
         <form th:action="@{/sales/{id}/pay(id=${order.id})}" method="post" class="formgrid">
           <input type="hidden" name="method" value="BANK_TRANSFER">
           <input type="hidden" name="requestKey" th:value="${bankKey}">
+          <input type="hidden" name="expectedTotal" th:value="${order.total_amount}">
           <div class="field span2">
             <label for="bankReceived">Số tiền thực nhận <span class="currency-unit">VNĐ</span> *</label>
             <input id="bankReceived" name="received" type="number" min="0" step="1" max="9999999999999999" th:value="${paymentForm?.method == 'BANK_TRANSFER' ? paymentForm.received : ''}" placeholder="Nhập đúng số tiền hiển thị trên biến động số dư" required>

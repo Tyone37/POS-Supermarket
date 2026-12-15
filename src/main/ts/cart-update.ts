@@ -10,8 +10,8 @@
   const message = (text: string, variant = 'danger'): void => {
     notice.textContent = text; notice.className = `notice ${variant}`; notice.hidden = false;
   };
-  const patchCart = (html: string): boolean => {
-    const page = new DOMParser().parseFromString(html, 'text/html');
+  const patchCart = (source: string | Document): boolean => {
+    const page = typeof source === 'string' ? new DOMParser().parseFromString(source, 'text/html') : source;
     const next = page.querySelector<HTMLElement>('main[data-cart] .cart');
     const current = root.querySelector<HTMLElement>('.cart');
     if (!next || !current) return false;
@@ -39,6 +39,44 @@
     posWindow.enhancePosSelects?.(current);
     return true;
   };
+  const prices = (scope: ParentNode): string => Array.from(scope.querySelectorAll<HTMLElement>('[data-line-price]'))
+    .map(row => row.dataset.linePrice).join('|');
+  root.addEventListener('pos:cart-preview', event => {
+    const page = (event as CustomEvent<Document>).detail;
+    const cart = root.querySelector('.cart');
+    if (!cart || pending || needsReload || !page.querySelector('[data-line-price]') || prices(cart) === prices(page)) return;
+    const quantities = cart.querySelectorAll<HTMLInputElement>('input[name="quantity"]');
+    if (Array.from(quantities).some(input => input.value !== input.defaultValue)) {
+      message('Giá bán đã đổi. Hãy hoàn tất chỉnh sửa số lượng và kiểm tra lại giỏ hàng.', 'warning');
+      return;
+    }
+    // Keep the offer form and quantity controls intact during background price updates.
+    const next = page.querySelector('main[data-cart] .cart');
+    if (!next) return;
+    const rows = Array.from(cart.querySelectorAll<HTMLElement>('[data-line-price]'));
+    const updated = Array.from(next.querySelectorAll<HTMLElement>('[data-line-price]'));
+    if (rows.length !== updated.length || rows.some((row, i) =>
+        row.dataset.linePrice?.split(':')[0] !== updated[i].dataset.linePrice?.split(':')[0] ||
+        row.querySelector<HTMLInputElement>('[name="quantity"]')?.defaultValue !==
+        updated[i].querySelector<HTMLInputElement>('[name="quantity"]')?.defaultValue)) return;
+    const replace = (current: Element, incoming: Element, selector: string): void => {
+      const value = incoming.querySelector(selector);
+      if (value) current.querySelector(selector)?.replaceWith(value);
+    };
+    rows.forEach((row, i) => {
+      replace(row, updated[i], '.price');
+      replace(row, updated[i], '.amount > .number');
+      row.dataset.linePrice = updated[i].dataset.linePrice;
+    });
+    replace(cart, next, '.cart-summary');
+    const offers = cart.querySelector('.cart-offers');
+    if (offers && !offers.matches(':popover-open') && !offers.querySelector('details[open]') &&
+        !Array.from(offers.querySelectorAll<HTMLInputElement>('input')).some(input =>
+          input.type === 'checkbox' ? input.checked !== input.defaultChecked : input.value !== input.defaultValue)) {
+      replace(cart, next, '.cart-offers');
+    }
+    message('Giá bán đã thay đổi. Vui lòng kiểm tra lại giỏ hàng và giảm giá.', 'warning');
+  });
   root.addEventListener('click', event => {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest<HTMLButtonElement>('[data-quantity-change]');

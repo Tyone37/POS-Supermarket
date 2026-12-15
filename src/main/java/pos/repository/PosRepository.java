@@ -382,10 +382,13 @@ public class PosRepository {
         em.persist(o); em.flush(); return o.getId();
     }
     public List<Map<String, Object>> items(long order) {
-        return query("select i,u.quantityScale from OrderItemEntity i, ProductEntity p, UnitEntity u "
+        return query("select i,u.quantityScale,p.salePrice from OrderItemEntity i, ProductEntity p, UnitEntity u "
                 + "where i.productId=p.id and p.unitId=u.id and i.orderId=:id order by i.productId",
                 Object[].class, "id", order).getResultList().stream().map(values -> {
-                    var result = map((OrderItemEntity) values[0]); result.put("quantity_scale", values[1]); return result;
+                    var result = map((OrderItemEntity) values[0]);
+                    result.put("quantity_scale", values[1]);
+                    result.put("sale_price", values[2]);
+                    return result;
                 }).toList();
     }
     public List<Map<String, Object>> invoiceItems(long order) {
@@ -407,6 +410,11 @@ public class PosRepository {
         i.setPromotionCodeSnapshot(promoCode);
         i.setPromotionNameSnapshot(promoName);
         em.persist(i);
+    }
+    public void repriceItem(long id, BigDecimal price, BigDecimal quantity, BigDecimal gross) {
+        // Flush price and matching amounts together to satisfy the order_items check constraint.
+        em.find(OrderItemEntity.class, id).setUnitPrice(price);
+        updateItemPromotion(id, quantity, BigDecimal.ZERO, gross, null, null, null);
     }
     public void updateItemPromotion(long id, Object quantity, Object discount, Object total,
                                     Long promotionId, String promoCode, String promoName) {

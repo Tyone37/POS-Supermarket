@@ -223,7 +223,10 @@ class ReturnControllerBindingTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Sữa tươi · SP-71")))
                 .andExpect(content().string(containsString("Bánh quy · SP-42")))
-                .andExpect(content().string(containsString("20.000,00 VNĐ")))
+                .andExpect(content().string(containsString("20.000 VNĐ")))
+                .andExpect(content().string(not(containsString("20.000,00 VNĐ"))))
+                .andExpect(content().string(containsString("data-exchange-money")))
+                .andExpect(content().string(containsString("/js/exchange-money-input.js")))
                 .andExpect(content().string(containsString("action=\"/returns/41/12/complete\"")))
                 .andExpect(content().string(containsString("name=\"version\" value=\"3\"")))
                 .andExpect(content().string(containsString("name=\"cashReceived\"")))
@@ -258,10 +261,23 @@ class ReturnControllerBindingTest {
     }
 
     private Returns.Detail detail(Returns.Status status, boolean canConfirm, boolean canInitiate) {
+        return detail(status, canConfirm, canInitiate, "20000");
+    }
+
+    @Test
+    void fractionalCashDueIsDisplayedWithoutRoundingAwayCents() throws Exception {
+        when(returns.detail("cashier", INVOICE_ID, RECEIPT_ID, false))
+                .thenReturn(detail(Returns.Status.APPROVED, false, false, "20000.50"));
+        mvc.perform(get(DETAIL_PATH).with(user("cashier").roles("CASHIER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("20.000,50 VNĐ")));
+    }
+
+    private Returns.Detail detail(Returns.Status status, boolean canConfirm, boolean canInitiate, String cashDue) {
         var original = new Returns.OriginalLine(71, 21, "SP-71", "Sữa tươi", "Hộp", 0,
                 new BigDecimal("2"), new BigDecimal("50000"));
         var settlement = new Returns.Settlement(new BigDecimal("50000"), BigDecimal.ZERO,
-                new BigDecimal("20000"), BigDecimal.ZERO, BigDecimal.ZERO);
+                new BigDecimal(cashDue), BigDecimal.ZERO, BigDecimal.ZERO);
         var receipt = new Returns.Receipt(RECEIPT_ID, INVOICE_ID, INVOICE_NO, "TH-12", "Thu ngân", 3,
                 status, REASON, new BigDecimal("50000"), new BigDecimal("70000"), settlement,
                 status == Returns.Status.COMPLETED ? 99L : null, 2L, "Quản lý",

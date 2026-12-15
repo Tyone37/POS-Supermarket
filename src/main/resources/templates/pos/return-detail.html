@@ -52,7 +52,7 @@
               <tr th:each="line : ${detail.returned}">
                 <td th:text="${line.original.name} + ' · ' + ${line.original.code}"></td>
                 <td th:text="${line.quantity.stripTrailingZeros().toPlainString()} + ' ' + ${line.original.unit}"></td>
-                <td th:text="${#numbers.formatDecimal(line.amount,1,'POINT',2,'COMMA')}"></td>
+                <td th:text="${#numbers.formatDecimal(line.amount,1,'POINT',line.amount.stripTrailingZeros().scale() > 0 ? 2 : 0,'COMMA')}"></td>
               </tr>
             </tbody>
           </table>
@@ -66,7 +66,7 @@
                 <tr th:each="line : ${detail.replacements}">
                   <td th:text="${line.name} + ' · ' + ${line.code}"></td>
                   <td th:text="${line.quantity.stripTrailingZeros().toPlainString()} + ' ' + ${line.unit}"></td>
-                  <td th:text="${#numbers.formatDecimal(line.amount,1,'POINT',2,'COMMA')}"></td>
+                  <td th:text="${#numbers.formatDecimal(line.amount,1,'POINT',line.amount.stripTrailingZeros().scale() > 0 ? 2 : 0,'COMMA')}"></td>
                 </tr>
               </tbody>
             </table>
@@ -77,12 +77,12 @@
       <section class="card">
         <h2>Đối soát thanh toán</h2>
         <dl class="spaced">
-          <dt>Giá trị hàng trả</dt><dd th:text="${#numbers.formatDecimal(receipt.returnAmount,1,'POINT',2,'COMMA')} + ' VNĐ'"></dd>
-          <dt>Giá trị hóa đơn mới</dt><dd th:text="${#numbers.formatDecimal(receipt.replacementTotal,1,'POINT',2,'COMMA')} + ' VNĐ'"></dd>
-          <dt>Giá trị hàng trả dùng để thanh toán hàng đổi</dt><dd th:text="${#numbers.formatDecimal(settlement.credit,1,'POINT',2,'COMMA')} + ' VNĐ'"></dd>
-          <dt>Khách trả thêm bằng tiền mặt</dt><dd th:text="${#numbers.formatDecimal(settlement.cashDue,1,'POINT',2,'COMMA')} + ' VNĐ'"></dd>
-          <dt>Hoàn khách bằng tiền mặt tại ca của phiếu</dt><dd th:text="${#numbers.formatDecimal(settlement.cashRefund,1,'POINT',2,'COMMA')} + ' VNĐ'"></dd>
-          <dt>Hoàn khách qua ngân hàng</dt><dd th:text="${#numbers.formatDecimal(settlement.bankRefund,1,'POINT',2,'COMMA')} + ' VNĐ'"></dd>
+          <dt>Giá trị hàng trả</dt><dd th:text="${#numbers.formatDecimal(receipt.returnAmount,1,'POINT',receipt.returnAmount.stripTrailingZeros().scale() > 0 ? 2 : 0,'COMMA')} + ' VNĐ'"></dd>
+          <dt>Giá trị hóa đơn mới</dt><dd th:text="${#numbers.formatDecimal(receipt.replacementTotal,1,'POINT',receipt.replacementTotal.stripTrailingZeros().scale() > 0 ? 2 : 0,'COMMA')} + ' VNĐ'"></dd>
+          <dt>Giá trị hàng trả dùng để thanh toán hàng đổi</dt><dd th:text="${#numbers.formatDecimal(settlement.credit,1,'POINT',settlement.credit.stripTrailingZeros().scale() > 0 ? 2 : 0,'COMMA')} + ' VNĐ'"></dd>
+          <dt>Khách trả thêm bằng tiền mặt</dt><dd th:text="${#numbers.formatDecimal(settlement.cashDue,1,'POINT',settlement.cashDue.stripTrailingZeros().scale() > 0 ? 2 : 0,'COMMA')} + ' VNĐ'"></dd>
+          <dt>Hoàn khách bằng tiền mặt tại ca của phiếu</dt><dd th:text="${#numbers.formatDecimal(settlement.cashRefund,1,'POINT',settlement.cashRefund.stripTrailingZeros().scale() > 0 ? 2 : 0,'COMMA')} + ' VNĐ'"></dd>
+          <dt>Hoàn khách qua ngân hàng</dt><dd th:text="${#numbers.formatDecimal(settlement.bankRefund,1,'POINT',settlement.bankRefund.stripTrailingZeros().scale() > 0 ? 2 : 0,'COMMA')} + ' VNĐ'"></dd>
         </dl>
       </section>
 
@@ -136,7 +136,7 @@
               th:action="@{/returns/{invoice}/{id}/complete(invoice=${receipt.invoiceId},id=${receipt.id})}" method="post">
           <input type="hidden" name="version" th:value="${receipt.version}">
           <label class="field span2" th:if="${settlement.cashDue.signum() > 0}">Tiền mặt đã nhận từ khách (VNĐ)
-            <input name="cashReceived" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+            <input name="cashReceived" type="number" min="0.01" step="0.01" inputmode="decimal" data-exchange-money autocomplete="off" required>
           </label>
           <label class="span2" th:if="${settlement.cashDue.signum() > 0 or settlement.cashRefund.signum() > 0}">
             <input name="verified" type="checkbox" value="true" required>
@@ -156,5 +156,6 @@
   </div>
 </div>
 <th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+  <script th:src="@{/js/exchange-money-input.js}" defer></script>
 </body>
 </html>

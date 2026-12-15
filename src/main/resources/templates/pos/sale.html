@@ -333,7 +333,8 @@
               </div>
               <div class="cart-body">
               <div class="cart-items">
-                <div class="cart-line" th:each="item : ${items}">
+                <div class="cart-line" th:each="item : ${items}"
+                     th:attr="data-line-price=${item.id + ':' + item.unit_price}">
                   <div class="mini-art">
                     <img
                       th:src="@{/img/product-placeholder.svg}"

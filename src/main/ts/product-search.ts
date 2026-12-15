@@ -62,6 +62,8 @@
     results.setAttribute('aria-busy', 'true');
     status.textContent = 'Đang tìm sản phẩm…';
     try {
+      const cartRoot = document.querySelector('main[data-cart]');
+      const firstLine = cartRoot?.querySelector('[data-line-price]');
       const response = await fetch(url, {signal: request.signal, credentials: 'same-origin', cache: 'no-store'});
       if (current !== revision) return;
       if (response.redirected && new URL(response.url).pathname !== url.pathname) {
@@ -73,6 +75,10 @@
       if (current !== revision) return;
       const next = page.querySelector('#product-results');
       if (!next) throw new Error('Missing results');
+      // A cart POST replaces the rows. Discard responses predating that edit.
+      if (firstLine?.isConnected && !cartRoot?.hasAttribute('inert')) {
+        cartRoot?.dispatchEvent(new CustomEvent('pos:cart-preview', {detail: page}));
+      }
       const focused = results.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
       const focusedCode = focused?.closest('form')?.querySelector<HTMLInputElement>('input[name="code"]')?.value;
       results.replaceChildren(...Array.from(next.childNodes));

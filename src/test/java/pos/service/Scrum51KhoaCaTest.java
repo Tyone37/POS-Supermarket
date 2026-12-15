@@ -67,7 +67,7 @@ class Scrum51KhoaCaTest {
                 "quantity", new BigDecimal("2"), "unit_price", new BigDecimal("20000.00"),
                 "discount_amount", BigDecimal.ZERO, "line_total", new BigDecimal("40000.00"))));
         when(db.product(40L, true)).thenReturn(Optional.of(Map.of("id", 40L, "status", "ACTIVE", "name", "Sữa",
-                "stock_quantity", new BigDecimal("10"), "reserved_quantity", BigDecimal.ZERO, "quantity_scale", 0)));
+                "sale_price", new BigDecimal("20000.00"), "stock_quantity", new BigDecimal("10"), "reserved_quantity", BigDecimal.ZERO, "quantity_scale", 0)));
     }
 
     static Stream<Arguments> closedPayments() {

@@ -31,7 +31,7 @@ class StockQuantityAdjustmentTest {
         when(db.order(10, true)).thenReturn(Optional.of(order));
         when(db.shift(20)).thenReturn(Optional.of(Map.of("id", 20L, "account_id", 1L, "status", "OPEN")));
         product = new HashMap<>(Map.of("id", 40L, "name", "P1", "status", "ACTIVE", "quantity_scale", 0,
-                "stock_quantity", new BigDecimal("5"), "reserved_quantity", BigDecimal.ZERO));
+                "sale_price", new BigDecimal("5000.00"), "stock_quantity", new BigDecimal("5"), "reserved_quantity", BigDecimal.ZERO));
         when(db.product(40, true)).thenReturn(Optional.of(product));
         line = new HashMap<>(Map.of("id", 30L, "product_id", 40L, "quantity", BigDecimal.TEN,
                 "unit_price", new BigDecimal("5000.00"), "discount_amount", BigDecimal.ZERO,

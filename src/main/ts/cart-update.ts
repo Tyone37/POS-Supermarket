@@ -10,8 +10,8 @@
   const message = (text: string, variant = 'danger'): void => {
     notice.textContent = text; notice.className = `notice ${variant}`; notice.hidden = false;
   };
-  const patchCart = (html: string): boolean => {
-    const page = new DOMParser().parseFromString(html, 'text/html');
+  const patchCart = (source: string | Document): boolean => {
+    const page = typeof source === 'string' ? new DOMParser().parseFromString(source, 'text/html') : source;
     const next = page.querySelector<HTMLElement>('main[data-cart] .cart');
     const current = root.querySelector<HTMLElement>('.cart');
     if (!next || !current) return false;
@@ -39,6 +39,19 @@
     posWindow.enhancePosSelects?.(current);
     return true;
   };
+  const prices = (scope: ParentNode): string => Array.from(scope.querySelectorAll<HTMLElement>('[data-line-price]'))
+    .map(row => row.dataset.linePrice).join('|');
+  root.addEventListener('pos:cart-preview', event => {
+    const page = (event as CustomEvent<Document>).detail;
+    const cart = root.querySelector('.cart');
+    if (!cart || pending || needsReload || !page.querySelector('[data-line-price]') || prices(cart) === prices(page)) return;
+    if (cart.querySelector('details[open]') ||
+        Array.from(cart.querySelectorAll<HTMLInputElement>('input')).some(input => input.value !== input.defaultValue)) {
+      message('Giá bán đã đổi. Hãy hoàn tất chỉnh sửa và kiểm tra lại giỏ hàng.', 'warning');
+      return;
+    }
+    if (patchCart(page)) message('Giá bán đã thay đổi. Vui lòng kiểm tra lại giỏ hàng và giảm giá.', 'warning');
+  });
   root.addEventListener('click', event => {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest<HTMLButtonElement>('[data-quantity-change]');

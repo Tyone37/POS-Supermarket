@@ -92,6 +92,10 @@ public class SaleService {
         if (shiftOpen && "DRAFT".equals(order.get("status"))) {
             var items = db.items(id);
             if (!items.isEmpty()) {
+                if (refreshPrices(order, items)) {
+                    order = ownedOrder(username, id);
+                    items = db.items(id);
+                }
                 var now = PosSupport.now();
                 String mode = currentDiscountMode(order, items);
                 if (isPromotionCodeMode(mode) && removeUnavailableOrderPromotion(order, items, now)) {
@@ -209,9 +213,27 @@ public class SaleService {
         }
     }
 
+    private boolean refreshPrices(Map<String, Object> order, List<Map<String, Object>> items) {
+        boolean changed = false;
+        for (var item : items) {
+            if (item.get("sale_price") instanceof BigDecimal price
+                    && price.compareTo((BigDecimal) item.get("unit_price")) != 0) {
+                BigDecimal quantity = (BigDecimal) item.get("quantity");
+                db.repriceItem(PosSupport.id(item, "id"), price, quantity,
+                        quantity.multiply(price).setScale(2, RoundingMode.HALF_UP));
+                changed = true;
+            }
+        }
+        if (changed) {
+            // Reallocate order codes and invalidate manual approvals as for a quantity edit.
+            finishCartEdit(order);
+        }
+        return changed;
+    }
+
     private void updateQuantity(Map<String, Object> item, Map<String, Object> product, BigDecimal quantity, boolean autoPromoAllowed) {
         available(product, quantity);
-        BigDecimal unitPrice = (BigDecimal) item.get("unit_price");
+        BigDecimal unitPrice = (BigDecimal) product.get("sale_price");
         BigDecimal gross = quantity.multiply(unitPrice).setScale(2, RoundingMode.HALF_UP);
         if (gross.compareTo(new BigDecimal("9999999999999999")) > 0) {
             throw new BusinessException("Thành tiền vượt giới hạn dữ liệu.");
@@ -233,6 +255,10 @@ public class SaleService {
             discount = gross.multiply(percent).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP).setScale(2);
         }
         BigDecimal lineTotal = gross.subtract(discount);
+        if (unitPrice.compareTo((BigDecimal) item.get("unit_price")) != 0) {
+            db.repriceItem(PosSupport.id(item, "id"), unitPrice, quantity, gross);
+            if (promoId == null) return;
+        }
         db.updateItemPromotion(PosSupport.id(item, "id"), quantity, discount, lineTotal, promoId, promoCode, promoName);
     }
 
@@ -373,6 +399,9 @@ public class SaleService {
         }
         checkTotals(order, items);
         BigDecimal due = (BigDecimal) order.get("total_amount");
+        if (form.expectedTotal() != null && due.compareTo(form.expectedTotal()) != 0) {
+            throw new BusinessException("Tổng tiền đã thay đổi. Vui lòng kiểm tra lại trước khi thanh toán.");
+        }
         if (received.compareTo(due) < 0 || (reference != null && received.compareTo(due) != 0)) {
             throw new BusinessException(reference == null ? "Số tiền khách đưa chưa đủ." : "Tiền chuyển khoản phải đúng số phải trả, không thiếu hoặc thừa.");
         }
@@ -387,6 +416,10 @@ public class SaleService {
             var product = db.product(PosSupport.id(item, "product_id"), true).orElseThrow();
             if (!"ACTIVE".equals(product.get("status"))) {
                 throw new BusinessException("Đơn có sản phẩm đã ngừng bán.");
+            }
+            // The controller reloads the draft on rejection. Never settle a stale price, even with enough cash.
+            if (((BigDecimal) item.get("unit_price")).compareTo((BigDecimal) product.get("sale_price")) != 0) {
+                throw new BusinessException("Giá bán đã thay đổi. Vui lòng kiểm tra lại đơn giá và tổng tiền trước khi thanh toán.");
             }
             BigDecimal quantity = (BigDecimal) item.get("quantity");
             available(product, quantity);

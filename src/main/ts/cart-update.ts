@@ -95,6 +95,7 @@
       }
     } finally {
       pending = false; root.inert = false; root.querySelector('.cart')?.removeAttribute('aria-busy');
+      document.dispatchEvent(new Event('pos:catalog-refresh'));
       if (form.matches(".scan")) root.querySelector<HTMLInputElement>("#scan")?.focus({preventScroll:true});
       else if (focusBefore?.isConnected) focusBefore.focus({preventScroll:true});
       else if (itemId) {

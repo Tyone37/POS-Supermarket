@@ -34,7 +34,7 @@ function setup({ quantity = '9', responseUrl = 'http://pos.test/sales/10', ok = 
       : selector === '[role="alert"]' ? { textContent: 'Tồn kho không đủ' } : null }; }
   }
   const context = {
-    document: { querySelector: () => root, createElement: () => notice, activeElement: null },
+    Event, document: { dispatchEvent(event) { assert.equal(event.type, "pos:catalog-refresh"); }, querySelector: () => root, createElement: () => notice, activeElement: null },
     HTMLElement: Element, Element, HTMLFormElement: Form, DOMParser: Parser, URL,
     FormData: class { constructor() { this.quantity = input.value; } },
     location: { origin: 'http://pos.test', pathname: '/sales/10', href: 'http://pos.test/sales/10' },

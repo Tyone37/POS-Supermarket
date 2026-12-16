@@ -97,6 +97,10 @@ class SalesReportViewTest {
 
         mvc.perform(period("/reports", "MANAGER"))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "id=\"report-from\" name=\"from\" type=\"date\" value=\"2026-12-08\" min=\"1000-01-01\" max=\"9998-12-31\" required")))
+                .andExpect(content().string(containsString(
+                        "id=\"report-to\" name=\"to\" type=\"date\" value=\"2026-12-09\" min=\"1000-01-01\" max=\"9998-12-31\" required")))
                 .andExpect(content().string(containsString("id=\"report-revenue\">90.000")))
                 .andExpect(content().string(containsString("id=\"report-count\">2")))
                 .andExpect(content().string(containsString("id=\"report-average\">45.000")))
@@ -211,6 +215,10 @@ class SalesReportViewTest {
 
         mvc.perform(period("/reports/invoices", "MANAGER"))
                 .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "id=\"report-from\" name=\"from\" type=\"date\" value=\"2026-12-08\" min=\"1000-01-01\" max=\"9998-12-31\" required")))
+                .andExpect(content().string(containsString(
+                        "id=\"report-to\" name=\"to\" type=\"date\" value=\"2026-12-09\" min=\"1000-01-01\" max=\"9998-12-31\" required")))
                 .andExpect(content().string(containsString("href=\"/invoices/12\">HD-12")))
                 .andExpect(content().string(containsString("href=\"/invoices/13\">HD-13")))
                 .andExpect(content().string(containsString("08/12/2026 00:00:00")))

@@ -32,9 +32,13 @@ public class ShiftService {
             return new ShiftSummary(shift, List.of(), BigDecimal.ZERO, BigDecimal.ZERO);
         }
 
-        var invoices = db.completedShiftInvoices(PosSupport.id(shift, "id"), PosSupport.id(actor, "id"));
-        BigDecimal revenue = invoices.stream().map(ShiftInvoice::totalAmount)
+        long shiftId = PosSupport.id(shift, "id");
+        long accountId = PosSupport.id(actor, "id");
+        var invoices = db.completedShiftInvoices(shiftId, accountId);
+        BigDecimal grossRevenue = invoices.stream().map(ShiftInvoice::totalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal returned = db.completedShiftReturns(shiftId, accountId);
+        BigDecimal revenue = grossRevenue.subtract(returned == null ? BigDecimal.ZERO : returned);
         BigDecimal cashRevenue = invoices.stream().map(ShiftInvoice::cashAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new ShiftSummary(shift, invoices, revenue, cashRevenue);
     }
@@ -52,7 +56,14 @@ public class ShiftService {
         long employee = employeeId(PosSupport.id(actor, "id"));
         BigDecimal cash = PosSupport.money(openingCash, "Tiền đầu ca");
         String request = PosSupport.requestKey(key);
-        if (register == null || db.registers().stream().noneMatch(row -> PosSupport.id(row, "id") == register)) {
+        if (register == null) {
+            throw new BusinessException("Vui lòng chọn quầy đang hoạt động.");
+        }
+        var lockedRegister = db.registerById(register, true);
+        boolean activeRegister = lockedRegister.isPresent()
+                ? "ACTIVE".equals(lockedRegister.get().get("status"))
+                : db.registers().stream().anyMatch(row -> PosSupport.id(row, "id") == register);
+        if (!activeRegister) {
             throw new BusinessException("Vui lòng chọn quầy đang hoạt động.");
         }
         var replay = db.shiftByKey(request);

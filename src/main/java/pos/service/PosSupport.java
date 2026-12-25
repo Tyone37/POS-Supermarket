@@ -61,6 +61,19 @@ final class PosSupport {
         }
     }
 
+    static BigDecimal decimalMoney(String value, String label) {
+        try {
+            BigDecimal amount = new BigDecimal(value == null ? "" : value.strip());
+            if (amount.signum() < 0 || amount.compareTo(new BigDecimal("9999999999999999.99")) > 0
+                    || amount.stripTrailingZeros().scale() > 2) {
+                throw new NumberFormatException();
+            }
+            return amount.setScale(2);
+        } catch (NumberFormatException | ArithmeticException ex) {
+            throw new BusinessException(label + " phải là số tiền không âm (tối đa 2 chữ số thập phân) và nằm trong giới hạn dữ liệu.");
+        }
+    }
+
     static BigDecimal quantity(String value, int scale, String label) {
         try {
             BigDecimal amount = new BigDecimal(value == null ? "" : value.strip());

@@ -101,14 +101,15 @@ quickResults?.addEventListener("keydown", event => {
   if (next < 0) quickSearch?.focus(); else nodes[Math.min(next,nodes.length - 1)]?.focus();
 });
 document.addEventListener("keydown", (event) => {
+  const modalOpen = Boolean(document.querySelector("dialog[open], [popover]:popover-open"));
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && quickDialog) { event.preventDefault(); openQuick(); }
   if (event.key === "F3" && !event.defaultPrevented && !event.ctrlKey && !event.metaKey &&
-      !event.altKey && !event.shiftKey && !document.querySelector("dialog[open]")) {
+      !event.altKey && !event.shiftKey && !modalOpen) {
     const scan = document.querySelector<HTMLInputElement>("#scan");
     if (scan) { event.preventDefault(); scan.focus(); }
   }
   if (event.key === "F4" && !event.defaultPrevented && !event.ctrlKey && !event.metaKey &&
-      !event.altKey && !event.shiftKey && !document.querySelector("dialog[open]")) {
+      !event.altKey && !event.shiftKey && !modalOpen) {
     const checkoutLink = document.querySelector<HTMLAnchorElement>('main[data-cart] .cart .cart-bottom a.btn.primary[href*="/checkout"]');
     if (checkoutLink) { event.preventDefault(); checkoutLink.click(); }
   }
@@ -212,8 +213,8 @@ if (cashForm && cashInput) {
   const shortcuts = document.createElement("div");
   shortcuts.className = "quickcash span2";
   const suggestions = new Set([10000n, 50000n, 100000n].map(unit => ((amountDue + unit - 1n) / unit) * unit));
-  suggestions.add(200000n);
-  suggestions.add(500000n);
+  if (200000n >= amountDue) suggestions.add(200000n);
+  if (500000n >= amountDue) suggestions.add(500000n);
   Array.from(suggestions).sort((a, b) => a < b ? -1 : a > b ? 1 : 0).forEach(amount => {
     const button = document.createElement("button");
     button.type = "button"; button.textContent = amount.toLocaleString("vi-VN");

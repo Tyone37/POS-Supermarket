@@ -1,7 +1,3 @@
-@font-face{font-family:Manrope;src:url('../assets/manrope-bold.ttf') format('truetype');font-weight:700;font-display:swap}
-@font-face{font-family:Manrope;src:url('../assets/manrope-semibold.ttf') format('truetype');font-weight:600;font-display:swap}
-@font-face{font-family:Manrope;src:url('../assets/manrope-medium.ttf') format('truetype');font-weight:500;font-display:swap}
-@font-face{font-family:Manrope;src:url('../assets/manrope-regular.ttf') format('truetype');font-weight:400;font-display:swap}
 :root{--primary:#426b99;--primary-hover:#34587f;--primary-soft:#eaf1fa;--text:#24364a;--muted:#647487;--line:#e5ebf2;--line-strong:#cbd5e1;--surface:#fff;--soft:#f7f9fc;--success:#23735c;--success-bg:#eaf6f0;--warning:#8b6424;--warning-bg:#fff7e7;--danger:#ae3d4d;--danger-bg:#fff0f2;--radius:20px;--font:Manrope,system-ui,sans-serif}
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#ccd7e3 transparent}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#ccd7e3;border-radius:20px}
 body{margin:0;background:linear-gradient(125deg,#e8f0fa 0%,#f4f7fb 42%,#edf5f6 100%);color:var(--text);font:400 13px/1.6 var(--font);min-height:100vh}

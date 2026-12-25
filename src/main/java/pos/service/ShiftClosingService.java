@@ -28,7 +28,8 @@ public class ShiftClosingService {
     public ShiftClosePreview preview(String username, String actualCash) {
         var actor = PosSupport.actor(db, username, "CASHIER");
         long accountId = PosSupport.id(actor, "id");
-        return calculate(openShift(accountId), accountId, PosSupport.money(actualCash, "Tiền thực tế"));
+        var shift = openShift(accountId);
+        return calculate(shift, accountId, actualCash);
     }
 
     @Transactional
@@ -39,8 +40,7 @@ public class ShiftClosingService {
         if (reviewed == null || reviewed.actualCash() == null || reviewed.shiftId() != PosSupport.id(shift, "id")) {
             throw new BusinessException("Ca cần kết thúc đã thay đổi. Vui lòng xem lại số liệu.");
         }
-        var current = calculate(shift, accountId,
-                PosSupport.money(reviewed.actualCash().toPlainString(), "Tiền thực tế"));
+        var current = calculate(shift, accountId, reviewed.actualCash().toPlainString());
         if (!sameFigures(reviewed, current)) {
             throw new BusinessException("Số liệu ca đã thay đổi. Vui lòng xem và xác nhận lại số liệu mới.");
         }
@@ -68,17 +68,28 @@ public class ShiftClosingService {
         return shift;
     }
 
-    private ShiftClosePreview calculate(Map<String, Object> shift, long accountId, BigDecimal actualCash) {
+    private ShiftClosePreview calculate(Map<String, Object> shift, long accountId, String rawActualCash) {
         long shiftId = PosSupport.id(shift, "id");
         if (db.returnNeedsBankResolution(shiftId)) {
             throw new BusinessException("Ca còn phiếu hoàn khoản đang xử lý. Hãy hoàn tất phiếu trước khi kết thúc ca.");
         }
+        if (db.hasUnresolvedShiftReturns(shiftId)) {
+            throw new BusinessException("Ca còn phiếu trả / đổi hàng chưa hoàn tất (chờ duyệt hoặc chưa hoàn thành). Hãy xử lý trước khi kết thúc ca.");
+        }
+        if (db.hasOpenDraftOrders(shiftId)) {
+            throw new BusinessException("Ca còn đơn hàng đang lập chưa thanh toán hoặc hủy. Hãy xử lý trước khi kết thúc ca.");
+        }
         var invoices = db.completedShiftInvoices(shiftId, accountId);
-        BigDecimal revenue = invoices.stream().map(ShiftInvoice::totalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal grossRevenue = invoices.stream().map(ShiftInvoice::totalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal returned = db.completedShiftReturns(shiftId, accountId);
+        BigDecimal revenue = grossRevenue.subtract(returned == null ? BigDecimal.ZERO : returned);
         BigDecimal cashSales = invoices.stream().map(ShiftInvoice::cashAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal refunds = db.completedCashRefunds(shiftId, accountId);
         BigDecimal opening = (BigDecimal) shift.get("opening_cash");
         BigDecimal expected = opening.add(cashSales).subtract(refunds);
+        BigDecimal actualCash = expected.stripTrailingZeros().scale() > 0
+                ? PosSupport.decimalMoney(rawActualCash, "Tiền thực tế")
+                : PosSupport.money(rawActualCash, "Tiền thực tế");
         BigDecimal difference = actualCash.subtract(expected);
         if (revenue.compareTo(MAX_MONEY) > 0 || cashSales.compareTo(MAX_MONEY) > 0
                 || refunds.compareTo(MAX_MONEY) > 0 || expected.compareTo(MAX_MONEY) > 0

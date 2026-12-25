@@ -20,11 +20,11 @@
         <form method="get" th:action="${reconcile} ? @{/reports/invoices} : @{/reports}" class="filters report-filters">
           <div class="field">
             <label for="report-from">Từ ngày</label>
-            <input id="report-from" name="from" type="date" th:value="${from}" max="9999-12-31" required>
+            <input id="report-from" name="from" type="date" th:value="${from}" min="1000-01-01" max="9998-12-31" required>
           </div>
           <div class="field">
             <label for="report-to">Đến hết ngày</label>
-            <input id="report-to" name="to" type="date" th:value="${to}" max="9999-12-31" required>
+            <input id="report-to" name="to" type="date" th:value="${to}" min="1000-01-01" max="9998-12-31" required>
           </div>
           <button class="btn primary" type="submit">Áp dụng</button>
         </form>
@@ -35,7 +35,7 @@
           <article class="card stat featured">
             <h2 class="label">Tổng doanh thu</h2>
             <p class="value number" id="report-revenue" th:text="${#strings.replace(#numbers.formatDecimal(totals.revenue,1,'POINT',2,'COMMA'), ',00', '')} + ' ₫'"></p>
-            <p class="note">Tiền bán hàng sau giảm, chưa trừ trả hàng và hoàn tiền</p>
+            <p class="note">Doanh thu ròng sau giảm giá, đã trừ trả hàng và đổi hàng hoàn tất</p>
           </article>
           <article class="card stat">
             <h2 class="label">Số hóa đơn</h2>
@@ -85,7 +85,7 @@
           <div class="cardhead">
             <div>
               <h2 id="top-products-title">Sản phẩm bán chạy</h2>
-              <p>Xếp theo số lượng bán. Doanh thu sau giảm, chưa trừ trả hàng và hoàn tiền.</p>
+              <p>Xếp theo số lượng bán ròng. Doanh thu sau giảm, đã trừ trả hàng hoàn tất.</p>
             </div>
           </div>
           <div class="tablewrap">

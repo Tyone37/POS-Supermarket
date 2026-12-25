@@ -251,10 +251,36 @@ public class PosRepository {
                   and p.status = 'SUCCESS' and p.method = 'CASH'
                 """, BigDecimal.class, "shiftId", shiftId, "accountId", accountId).getSingleResult();
     }
+
+    @Transactional(readOnly = true)
+    public BigDecimal completedShiftReturns(long shiftId, long accountId) {
+        return query("""
+                select coalesce(sum(r.returnAmount), 0)
+                from ReturnReceiptEntity r, ShiftEntity s, EmployeeEntity e
+                where r.shiftId = s.id and s.employeeId = e.id
+                  and s.id = :shiftId and s.status = 'OPEN' and e.accountId = :accountId
+                  and r.status = 'COMPLETED'
+                """, BigDecimal.class, "shiftId", shiftId, "accountId", accountId).getSingleResult();
+    }
+
     public boolean returnNeedsBankResolution(long shiftId) {
         return !query("""
                 select r.id from ReturnReceiptEntity r where r.shiftId = :shift
                     and r.status in ('BANK_PENDING', 'BANK_PAID')
+                """, Long.class, "shift", shiftId).setMaxResults(1).getResultList().isEmpty();
+    }
+
+    public boolean hasUnresolvedShiftReturns(long shiftId) {
+        return !query("""
+                select r.id from ReturnReceiptEntity r where r.shiftId = :shift
+                    and r.status in ('DRAFT', 'APPROVED')
+                """, Long.class, "shift", shiftId).setMaxResults(1).getResultList().isEmpty();
+    }
+
+    public boolean hasOpenDraftOrders(long shiftId) {
+        return !query("""
+                select o.id from OrderEntity o where o.shiftId = :shift
+                    and o.status = 'DRAFT'
                 """, Long.class, "shift", shiftId).setMaxResults(1).getResultList().isEmpty();
     }
 

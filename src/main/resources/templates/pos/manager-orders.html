@@ -38,12 +38,12 @@
           </div>
           <div class="field">
             <label for="fromDate">Lập từ ngày</label>
-            <input type="date" th:field="*{fromDate}" min="1000-01-01" max="9999-12-31">
+            <input type="date" th:field="*{fromDate}" min="1000-01-01" max="9998-12-31">
             <p class="field-error" th:errors="*{fromDate}"></p>
           </div>
           <div class="field">
             <label for="toDate">Lập đến hết ngày</label>
-            <input type="date" th:field="*{toDate}" min="1000-01-01" max="9999-12-31">
+            <input type="date" th:field="*{toDate}" min="1000-01-01" max="9998-12-31">
             <p class="field-error" th:errors="*{toDate}"></p>
           </div>
           <p class="field-error" th:errors="*{global}"></p>

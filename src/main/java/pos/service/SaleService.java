@@ -178,15 +178,22 @@ public class SaleService {
         var currentItems = db.items(id);
         boolean autoPromoAllowed = isAutoPromoAllowed(order, currentItems);
         var existing = currentItems.stream().filter(row -> PosSupport.id(row, "product_id") == PosSupport.id(product, "id")).findFirst();
+        int scale = ((Number) product.get("quantity_scale")).intValue();
+        BigDecimal minQty = scale > 0 ? BigDecimal.ONE.movePointLeft(scale) : BigDecimal.ONE;
         if (existing.isPresent()) {
             var item = existing.get();
             updateQuantity(item, product, ((BigDecimal) item.get("quantity")).add(BigDecimal.ONE), autoPromoAllowed);
         } else {
-            available(product, BigDecimal.ONE);
+            BigDecimal avail = ((BigDecimal) product.get("stock_quantity"))
+                    .subtract((BigDecimal) product.get("reserved_quantity"))
+                    .setScale(scale, RoundingMode.DOWN);
+            BigDecimal initialQty = (scale > 0 && avail.compareTo(minQty) >= 0 && avail.compareTo(BigDecimal.ONE) < 0)
+                    ? avail : BigDecimal.ONE;
+            available(product, initialQty);
             long productId = PosSupport.id(product, "id");
             var promoOpt = autoPromoAllowed ? db.activePromotionForProduct(productId, PosSupport.now()) : java.util.Optional.<Map<String, Object>>empty();
             BigDecimal unitPrice = (BigDecimal) product.get("sale_price");
-            BigDecimal gross = unitPrice.multiply(BigDecimal.ONE).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal gross = unitPrice.multiply(initialQty).setScale(0, RoundingMode.HALF_UP).setScale(2);
             BigDecimal discount = BigDecimal.ZERO;
             Long promoId = null;
             String promoCode = null;
@@ -201,7 +208,7 @@ public class SaleService {
                 discount = gross.multiply(percent).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP).setScale(2);
             }
             BigDecimal lineTotal = gross.subtract(discount);
-            db.createItem(id, product, BigDecimal.ONE, discount, lineTotal, promoId, promoCode, promoName);
+            db.createItem(id, product, initialQty, discount, lineTotal, promoId, promoCode, promoName);
         }
         finishCartEdit(order);
     }
@@ -220,7 +227,7 @@ public class SaleService {
                     && price.compareTo((BigDecimal) item.get("unit_price")) != 0) {
                 BigDecimal quantity = (BigDecimal) item.get("quantity");
                 db.repriceItem(PosSupport.id(item, "id"), price, quantity,
-                        quantity.multiply(price).setScale(2, RoundingMode.HALF_UP));
+                        quantity.multiply(price).setScale(0, RoundingMode.HALF_UP).setScale(2));
                 changed = true;
             }
         }
@@ -234,7 +241,7 @@ public class SaleService {
     private void updateQuantity(Map<String, Object> item, Map<String, Object> product, BigDecimal quantity, boolean autoPromoAllowed) {
         available(product, quantity);
         BigDecimal unitPrice = (BigDecimal) product.get("sale_price");
-        BigDecimal gross = quantity.multiply(unitPrice).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal gross = quantity.multiply(unitPrice).setScale(0, RoundingMode.HALF_UP).setScale(2);
         if (gross.compareTo(new BigDecimal("9999999999999999")) > 0) {
             throw new BusinessException("Thành tiền vượt giới hạn dữ liệu.");
         }
@@ -270,7 +277,9 @@ public class SaleService {
         var item = items.stream().filter(row -> PosSupport.id(row, "id") == itemId).findFirst()
                 .orElseThrow(() -> new BusinessException("Dòng sản phẩm không thuộc đơn hàng."));
         var product = db.product(PosSupport.id(item, "product_id"), true).orElseThrow();
-        BigDecimal quantity = PosSupport.quantity(input, ((Number) product.get("quantity_scale")).intValue(), "Số lượng");
+        int scale = ((Number) product.get("quantity_scale")).intValue();
+        BigDecimal quantity = PosSupport.quantity(input, scale, "Số lượng");
+        BigDecimal minQty = scale > 0 ? BigDecimal.ONE.movePointLeft(scale) : BigDecimal.ONE;
         String notice = null;
         if (quantity.signum() == 0) {
             if (!confirmed) {
@@ -282,16 +291,17 @@ public class SaleService {
                 throw new BusinessException("Sản phẩm " + product.get("name")
                         + " đã ngừng bán. Vui lòng xóa sản phẩm khỏi đơn hàng.");
             }
-            if (quantity.compareTo(BigDecimal.ONE) < 0) {
-                throw new BusinessException("Số lượng nhỏ nhất là 1; chọn xóa dòng nếu không mua.");
+            if (quantity.compareTo(minQty) < 0) {
+                throw new BusinessException("Số lượng nhỏ nhất là " + minQty.stripTrailingZeros().toPlainString()
+                        + "; chọn xóa dòng nếu không mua.");
             }
             BigDecimal previous = (BigDecimal) item.get("quantity");
             BigDecimal available = ((BigDecimal) product.get("stock_quantity"))
                     .subtract((BigDecimal) product.get("reserved_quantity"))
-                    .setScale(((Number) product.get("quantity_scale")).intValue(), RoundingMode.DOWN);
+                    .setScale(scale, RoundingMode.DOWN);
             // Only a reduction may reconcile a stale cart; adding more must still be rejected.
             if (quantity.compareTo(previous) < 0 && quantity.compareTo(available) > 0) {
-                if (available.compareTo(BigDecimal.ONE) < 0) {
+                if (available.compareTo(minQty) < 0) {
                     return new QuantityUpdate(previous,
                             "Sản phẩm đã hết hàng hoặc tồn khả dụng không đủ một đơn vị bán. Vui lòng xác nhận xóa dòng.", true);
                 }
@@ -309,7 +319,7 @@ public class SaleService {
     private void recalculate(long order) {
         var items = db.items(order);
         BigDecimal subtotal = items.stream().map(row -> ((BigDecimal) row.get("quantity"))
-                        .multiply((BigDecimal) row.get("unit_price")).setScale(2, RoundingMode.HALF_UP))
+                        .multiply((BigDecimal) row.get("unit_price")).setScale(0, RoundingMode.HALF_UP).setScale(2))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal discount = items.stream().map(row -> (BigDecimal) row.get("discount_amount"))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);

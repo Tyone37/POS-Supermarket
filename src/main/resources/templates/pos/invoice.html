@@ -11,7 +11,7 @@
       <p class="eyebrow" th:text="${invoice.status == 'VOID' ? 'HÓA ĐƠN BÁN HÀNG · ĐÃ HỦY' : 'HÓA ĐƠN BÁN HÀNG · ĐÃ PHÁT HÀNH'}"></p>
       <h1>Chi tiết hóa đơn</h1>
     </div>
-    <div style="display: flex; gap: 8px;">
+    <div class="actions">
       <a class="btn" th:href="@{/invoices/{id}/print(id=${invoice.id})}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
         Xem trước &amp; In lại
@@ -85,9 +85,9 @@
       <dd class="number"><strong style="font-size: 15px; color: var(--primary);"><span class="money-value" th:text="${#numbers.formatDecimal(invoice.total_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></strong></dd>
       <dt th:if="${invoice['exchange_credit'] != null}">Giá trị hàng trả dùng thanh toán</dt>
       <dd class="number" th:if="${invoice['exchange_credit'] != null}"><span class="money-value"
-           th:text="${#numbers.formatDecimal(invoice['exchange_credit'],1,'POINT',2,'COMMA')}"></span><span class="currency-unit">VNĐ</span></dd>
+           th:text="${#strings.replace(#numbers.formatDecimal(invoice['exchange_credit'],1,'POINT',2,'COMMA'), ',00', '')}"></span><span class="currency-unit">VNĐ</span></dd>
       <dt th:text="${invoice.method == 'EXCHANGE' ? 'Tiền mặt khách trả thêm' : 'Tiền khách đưa:'}"></dt>
-      <dd class="number"><span class="money-value" th:text="${#numbers.formatDecimal(invoice.amount_received,1,'POINT',invoice.method == 'EXCHANGE' ? 2 : 0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></dd>
+      <dd class="number"><span class="money-value" th:text="${#strings.replace(#numbers.formatDecimal(invoice.amount_received,1,'POINT',2,'COMMA'), ',00', '')}">0</span><span class="currency-unit">VNĐ</span></dd>
       <dt>Tiền thừa trả khách:</dt>
       <dd class="number" style="color: var(--primary); font-weight: 700;"><span class="money-value" th:text="${#numbers.formatDecimal(invoice.change_amount,1,'POINT',0,'COMMA')}">0</span><span class="currency-unit">VNĐ</span></dd>
     </dl>

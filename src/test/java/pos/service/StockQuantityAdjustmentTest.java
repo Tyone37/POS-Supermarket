@@ -120,7 +120,13 @@ class StockQuantityAdjustmentTest {
     }
     @Test void insufficientMinimumSaleUnitRequiresConfirmationInsteadOfInvalidFraction() {
         product.put("quantity_scale", 3); product.put("stock_quantity", new BigDecimal("0.500"));
-        assertTrue(sales.quantity("cashier", 10, 30, "9", false).confirmationRequired()); noCartWrites();
+        var adjusted = sales.quantity("cashier", 10, 30, "9", false);
+        assertFalse(adjusted.confirmationRequired());
+        money("0.500", line.get("quantity")); money("2500", order.get("total_amount"));
+
+        product.put("quantity_scale", 0); product.put("stock_quantity", new BigDecimal("0.500"));
+        line.put("quantity", new BigDecimal("5"));
+        assertTrue(sales.quantity("cashier", 10, 30, "4", false).confirmationRequired());
     }
     @Test void automaticDiscountIsRecalculatedUsingAdjustedQuantity() {
         when(db.activePromotionForProduct(eq(40L), any())).thenReturn(Optional.of(Map.of("id", 7L,

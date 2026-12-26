@@ -28,7 +28,7 @@
           <table><thead><tr><th>Mã ca</th><th>Trạng thái</th><th>Thu ngân</th><th>Quầy</th><th>Giờ mở</th><th>Giờ kết thúc</th><th></th></tr></thead>
             <tbody><tr th:each="s : ${shifts.items}">
               <td th:text="${s.shiftNo}"></td><td th:text="${s.status == 'OPEN' ? 'Đang mở' : 'Đã kết thúc'}"></td>
-              <td><span th:text="${s.cashierName}"></span><small class="muted" th:text="${s.employeeCode}"></small></td><td th:text="${s.registerName}"></td>
+              <td><span th:text="${s.cashierName}"></span> <small class="muted" style="display:block" th:text="${s.employeeCode}"></small></td><td th:text="${s.registerName}"></td>
               <td th:text="${@posTime.format(s.openedAt)}"></td><td th:text="${@posTime.format(s.closedAt)}"></td>
               <td><a class="btn" th:href="@{/shifts/history/{id}(id=${s.id})}" th:attr="aria-label='Xem ca ' + ${s.shiftNo}">Chi tiết</a></td>
             </tr></tbody>

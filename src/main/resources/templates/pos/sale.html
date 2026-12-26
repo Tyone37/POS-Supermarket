@@ -71,8 +71,8 @@
               </div>
             </div>
           </div>
-          <div class="pos-layout">
-            <div class="pos-catalog">
+          <div class="pos-layout" th:classappend="${!editable ? 'pos-layout-single' : ''}">
+            <div class="pos-catalog" th:if="${editable}">
               <form
                 th:if="${editable}"
                 th:action="@{/sales/{id}/items(id=${order.id})}"

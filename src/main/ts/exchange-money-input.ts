@@ -14,14 +14,21 @@ document.querySelectorAll<HTMLInputElement>('[data-exchange-money]').forEach(inp
   input.inputMode = 'decimal';
   input.autocomplete = 'off';
   input.maxLength = 40;
+  let lastPasteDigitsOnly = false;
+  input.addEventListener('paste', event => {
+    const text = event.clipboardData?.getData('text') ?? '';
+    lastPasteDigitsOnly = /^\d+$/.test(text.trim());
+  });
   const update = (event?: Event): void => {
     let raw = input.value;
     const position = input.selectionStart ?? raw.length;
     const before = raw.slice(0, position).replace(/\./g, '').length;
-    // Grouping changes during editing must not turn 20.000 + 0 into an invalid amount.
-    if (event instanceof InputEvent && (/^\d$/.test(event.data ?? '') || event.inputType.startsWith('delete'))) {
+    // Grouping changes during editing or pasting digits must not turn 20.000 + 0 into an invalid amount.
+    if (event instanceof InputEvent && (/^\d$/.test(event.data ?? '') || event.inputType.startsWith('delete')
+        || (event.inputType === 'insertFromPaste' && lastPasteDigitsOnly))) {
       raw = raw.replace(/\./g, '');
     }
+    lastPasteDigitsOnly = false;
     const amount = parseExchangeMoney(raw);
     input.setCustomValidity(amount === null || !/[1-9]/.test(amount)
       ? 'Nhập số tiền lớn hơn 0, ví dụ 20.000 hoặc 20.000,50.' : '');

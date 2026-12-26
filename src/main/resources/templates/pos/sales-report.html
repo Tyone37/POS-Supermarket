@@ -35,7 +35,7 @@
           <article class="card stat featured">
             <h2 class="label">Tổng doanh thu</h2>
             <p class="value number" id="report-revenue" th:text="${#strings.replace(#numbers.formatDecimal(totals.revenue,1,'POINT',2,'COMMA'), ',00', '')} + ' ₫'"></p>
-            <p class="note">Tiền bán hàng sau giảm, chưa trừ trả hàng và hoàn tiền</p>
+            <p class="note">Doanh thu ròng sau giảm giá, đã trừ trả hàng và đổi hàng hoàn tất</p>
           </article>
           <article class="card stat">
             <h2 class="label">Số hóa đơn</h2>
@@ -85,7 +85,7 @@
           <div class="cardhead">
             <div>
               <h2 id="top-products-title">Sản phẩm bán chạy</h2>
-              <p>Xếp theo số lượng bán. Doanh thu sau giảm, chưa trừ trả hàng và hoàn tiền.</p>
+              <p>Xếp theo số lượng bán ròng. Doanh thu sau giảm, đã trừ trả hàng hoàn tất.</p>
             </div>
           </div>
           <div class="tablewrap">

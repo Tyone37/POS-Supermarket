@@ -74,6 +74,15 @@
         !Array.from(offers.querySelectorAll<HTMLInputElement>('input')).some(input =>
           input.type === 'checkbox' ? input.checked !== input.defaultChecked : input.value !== input.defaultValue)) {
       replace(cart, next, '.cart-offers');
+      const refreshedOffers = cart.querySelector('.cart-offers');
+      if (refreshedOffers) {
+        const posWindow = window as unknown as {
+          posUi?: { enhancePasswordInputs?: (scope?: ParentNode) => void };
+          enhancePosSelects?: (scope?: ParentNode) => void;
+        };
+        posWindow.posUi?.enhancePasswordInputs?.(refreshedOffers);
+        posWindow.enhancePosSelects?.(refreshedOffers);
+      }
     }
     message('Giá bán đã thay đổi. Vui lòng kiểm tra lại giỏ hàng và giảm giá.', 'warning');
   });

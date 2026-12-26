@@ -152,7 +152,7 @@
   });
   document.addEventListener('keydown', event => {
     if ((event.key !== 'F1' && event.key !== 'F2') || event.defaultPrevented || event.ctrlKey ||
-        event.metaKey || event.altKey || event.shiftKey || document.querySelector('dialog[open]')) return;
+        event.metaKey || event.altKey || event.shiftKey || document.querySelector('dialog[open], [popover]:popover-open')) return;
     event.preventDefault();
     if (event.repeat) return;
     const selector = event.key === 'F1' ? 'a.product-page-prev' : 'a.product-page-next';

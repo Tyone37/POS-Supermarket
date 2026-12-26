@@ -322,8 +322,8 @@ button:disabled { cursor:not-allowed; }
 .product-catalog-table th:nth-child(7) { width:15%; }
 .product-catalog-table .table-name > div:last-child { min-width:0; }
 .product-catalog-table .table-name .mini-art { flex-shrink:0; }
-.product-catalog-table .money-value,
-.product-catalog-table .badge { white-space:normal; }
+.product-catalog-table .money-value { white-space:normal; }
+.product-catalog-table .badge { white-space:nowrap; }
 .product-catalog-table .product-actions { flex-wrap:wrap; gap:6px; white-space:normal; }
 .product-catalog-table .product-actions form { margin:0; }
 @container product-catalog (max-width:760px) {
@@ -945,9 +945,9 @@ button:disabled { cursor:not-allowed; }
   .pos-login .login-pillars li:nth-child(1) { animation-delay:340ms; }
   .pos-login .login-pillars li:nth-child(2) { animation-delay:410ms; }
   .pos-login .login-pillars li:nth-child(3) { animation-delay:480ms; }
-  .pos-login .login-card-head { animation:pos-panel-in 580ms var(--pos-soft-ease) 150ms both; }
-  .pos-login .login-fields { animation:pos-panel-in 620ms var(--pos-soft-ease) 230ms both; }
-  .pos-login .login-card-foot { animation:pos-panel-in 580ms var(--pos-soft-ease) 310ms both; }
+  .pos-login .login-card-head { animation:pos-panel-in 180ms var(--pos-soft-ease) 0ms both; }
+  .pos-login .login-fields { animation:pos-panel-in 200ms var(--pos-soft-ease) 0ms both; }
+  .pos-login .login-card-foot { animation:pos-panel-in 180ms var(--pos-soft-ease) 0ms both; }
   .pos-login .login-chart i {
     animation:pos-chart-in 700ms var(--pos-soft-ease) both;
     animation-delay:calc(320ms + var(--i, 0) * 60ms);
@@ -1028,5 +1028,26 @@ button:disabled { cursor:not-allowed; }
   }
   .pos-app .page:not(.stack) > :is(.card, .two-col, .grid-main, .columns, .equal-cols, .stats, .filters) + .notice {
     margin-block-start:var(--pos-section-gap, 20px);
+  }
+  .pos-layout.pos-layout-single {
+    grid-template-columns:minmax(0, 680px);
+    justify-content:center;
+  }
+  .pos-app .tablewrap {
+    overflow-x:auto;
+    max-width:100%;
+    -webkit-overflow-scrolling:touch;
+  }
+  .pos-app .tablewrap table {
+    width:100%;
+  }
+  .pos-app .tablewrap th,
+  .pos-app .tablewrap td {
+    padding-inline:clamp(8px, 1vw, 14px);
+    overflow-wrap:anywhere;
+  }
+  .pos-app .tablewrap .badge,
+  .pos-app .tablewrap .btn {
+    white-space:nowrap;
   }
 }

@@ -197,9 +197,11 @@ public class PosController {
 
     @GetMapping("/sales/{id}")
     public String order(Principal actor, @PathVariable long id, @RequestParam(defaultValue = "") String q,
-                        @RequestParam(required = false) Long category, @RequestParam(defaultValue = "0") int page, Model model) {
+                        @RequestParam(required = false) Long category, @RequestParam(defaultValue = "0") int page,
+                        Model model, RedirectAttributes flash) {
         var order = sales.view(actor.getName(), id);
         if ("DRAFT".equals(order.get("status")) && !Boolean.TRUE.equals(order.get("shift_open"))) {
+            flash.addFlashAttribute("error", "Đơn hàng đang lập này thuộc ca đã kết thúc và không thể tiếp tục bán.");
             return "redirect:/shifts";
         }
         if (Boolean.TRUE.equals(order.get("promotion_removed"))) {

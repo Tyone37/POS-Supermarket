@@ -272,6 +272,7 @@ class Scrum49TomTatCaTest {
         verify(db).employee(1L);
         verify(db).latestShift(10L);
         verify(db).completedShiftInvoices(30L, 1L);
+        verify(db).completedShiftReturns(30L, 1L);
         verifyNoMoreInteractions(db);
     }
 

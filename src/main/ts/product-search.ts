@@ -57,12 +57,14 @@
     request?.abort();
     return ++revision;
   };
-  const search = async (url: URL, current: number): Promise<void> => {
+  const search = async (url: URL, current: number, restorePageFocus = false): Promise<void> => {
     request = new AbortController();
     results.setAttribute('aria-busy', 'true');
     status.textContent = 'Đang tìm sản phẩm…';
     try {
-      const response = await fetch(url, {signal: request.signal, credentials: 'same-origin'});
+      const cartRoot = document.querySelector('main[data-cart]');
+      const firstLine = cartRoot?.querySelector('[data-line-price]');
+      const response = await fetch(url, {signal: request.signal, credentials: 'same-origin', cache: 'no-store'});
       if (current !== revision) return;
       if (response.redirected && new URL(response.url).pathname !== url.pathname) {
         window.location.assign(response.url);
@@ -73,8 +75,22 @@
       if (current !== revision) return;
       const next = page.querySelector('#product-results');
       if (!next) throw new Error('Missing results');
+      // A cart POST replaces the rows. Discard responses predating that edit.
+      if (firstLine?.isConnected && !cartRoot?.hasAttribute('inert')) {
+        cartRoot?.dispatchEvent(new CustomEvent('pos:cart-preview', {detail: page}));
+      }
+      const focused = results.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+      const focusedCode = focused?.closest('form')?.querySelector<HTMLInputElement>('input[name="code"]')?.value;
       results.replaceChildren(...Array.from(next.childNodes));
       decorateProductImages(results);
+      if (focusedCode) {
+        const card = Array.from(results.querySelectorAll<HTMLFormElement>('form.product-card'))
+          .find(card => card.querySelector<HTMLInputElement>('input[name="code"]')?.value === focusedCode);
+        card?.querySelector<HTMLButtonElement>('button')?.focus({preventScroll: true});
+      }
+      if (restorePageFocus && document.activeElement === document.body) {
+        results.querySelector<HTMLElement>('.product-page-number')?.focus({preventScroll: true});
+      }
       const count = results.querySelectorAll('.product-card').length;
       status.textContent = count ? `Đang hiển thị ${count} sản phẩm phù hợp.` : 'Không tìm thấy sản phẩm phù hợp.';
       form.querySelectorAll<HTMLButtonElement>('.chip').forEach(button => {
@@ -87,7 +103,7 @@
         status.textContent = 'Chưa tải được gợi ý. Nhấn Tìm để thử lại.';
       }
     } finally {
-      if (current === revision) results.removeAttribute('aria-busy');
+      if (current === revision) { results.removeAttribute('aria-busy'); request = undefined; }
     }
   };
   const queryUrl = (): URL => {
@@ -96,6 +112,18 @@
     if (category) url.searchParams.set('category', category);
     return url;
   };
+  // Keep the visible page/filter current across manager sessions without reloading the cart.
+  const refresh = (): void => {
+    if (document.hidden || request || document.querySelector('main[data-cart][inert]')) return;
+    const url = new URL(location.href);
+    if ((url.searchParams.get('q') ?? '').trim() !== input.value.trim() ||
+        (url.searchParams.get('category') ?? '') !== category) return;
+    void search(url, invalidate());
+  };
+  window.addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', refresh);
+  document.addEventListener('pos:catalog-refresh', refresh);
+  window.setInterval(refresh, 10000);
   input.addEventListener('input', event => {
     const current = invalidate();
     if ((event as InputEvent).isComposing) return;
@@ -112,9 +140,22 @@
     void search(queryUrl(), invalidate());
   });
   results.addEventListener('click', event => {
-    const link = (event.target as Element).closest<HTMLAnchorElement>('nav a');
-    if (!link || (event as MouseEvent).ctrlKey || (event as MouseEvent).metaKey || (event as MouseEvent).shiftKey) return;
+    const link = (event.target as Element).closest<HTMLAnchorElement>('.product-pagination a');
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    void search(new URL(link.href), invalidate());
+    const url = new URL(link.href);
+    const query = queryUrl();
+    if (results.getAttribute('aria-busy') === 'true' ||
+        (url.searchParams.get('q') ?? '').trim() !== (query.searchParams.get('q') ?? '') ||
+        (url.searchParams.get('category') ?? '') !== (query.searchParams.get('category') ?? '')) return;
+    void search(url, invalidate(), results.contains(document.activeElement));
+  });
+  document.addEventListener('keydown', event => {
+    if ((event.key !== 'F1' && event.key !== 'F2') || event.defaultPrevented || event.ctrlKey ||
+        event.metaKey || event.altKey || event.shiftKey || document.querySelector('dialog[open], [popover]:popover-open')) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    const selector = event.key === 'F1' ? 'a.product-page-prev' : 'a.product-page-next';
+    results.querySelector<HTMLAnchorElement>(selector)?.click();
   });
 })();

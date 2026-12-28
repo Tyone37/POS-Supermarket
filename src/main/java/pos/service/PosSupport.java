@@ -17,7 +17,11 @@ final class PosSupport {
     private PosSupport() { }
 
     static Map<String, Object> actor(PosRepository db, String username, String role) {
-        var account = db.account(username, true).orElseThrow(() -> new AccessDeniedException("Không có quyền truy cập."));
+        return actor(db, username, role, true);
+    }
+
+    static Map<String, Object> actor(PosRepository db, String username, String role, boolean lock) {
+        var account = db.account(username, lock).orElseThrow(() -> new AccessDeniedException("Không có quyền truy cập."));
         if (!"ACTIVE".equals(account.get("status")) || (role != null && !role.equals(account.get("role_code")))) {
             throw new AccessDeniedException("Không có quyền sử dụng chức năng này.");
         }
@@ -54,6 +58,19 @@ final class PosSupport {
             return amount.setScale(2);
         } catch (NumberFormatException | ArithmeticException ex) {
             throw new BusinessException(label + " phải là số nguyên đồng không âm và nằm trong giới hạn dữ liệu.");
+        }
+    }
+
+    static BigDecimal decimalMoney(String value, String label) {
+        try {
+            BigDecimal amount = new BigDecimal(value == null ? "" : value.strip());
+            if (amount.signum() < 0 || amount.compareTo(new BigDecimal("9999999999999999.99")) > 0
+                    || amount.stripTrailingZeros().scale() > 2) {
+                throw new NumberFormatException();
+            }
+            return amount.setScale(2);
+        } catch (NumberFormatException | ArithmeticException ex) {
+            throw new BusinessException(label + " phải là số tiền không âm (tối đa 2 chữ số thập phân) và nằm trong giới hạn dữ liệu.");
         }
     }
 

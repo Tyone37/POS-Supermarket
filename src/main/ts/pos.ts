@@ -1,23 +1,24 @@
 const cashForm = document.querySelector<HTMLFormElement>("#cash-form");
 const cashInput = document.querySelector<HTMLInputElement>("#cashReceived");
 const preview = document.querySelector<HTMLOutputElement>("#change-preview");
-if (cashForm && cashInput && preview) {
-  const total = BigInt((cashForm.dataset.total ?? "0").split(".")[0]);
+const changeCard = preview?.closest<HTMLElement>(".cash-change-card");
+const changeLabel = preview?.querySelector(".cash-change-label");
+const changeAmount = preview?.querySelector("[data-change-amount]");
+if (cashForm && cashInput && changeCard && changeLabel && changeAmount) {
+  const [wholePart = "0", fracPart = ""] = (cashForm.dataset.total ?? "0").split(".");
+  const total = BigInt(wholePart || "0") + (/[1-9]/.test(fracPart) ? 1n : 0n);
   const update = (): void => {
     const input = typeof parseMoneyInput === "function" ? parseMoneyInput(cashInput.value) : cashInput.value.trim();
     if (input === null || !/^\d{1,16}$/.test(input)) {
-      preview.textContent = "";
-      if (preview.parentElement) preview.parentElement.hidden = true;
+      changeCard.hidden = true;
       return;
     }
-    if (preview.parentElement) preview.parentElement.hidden = false;
     const difference = BigInt(input) - total;
-    const unit = document.createElement("span");
-    unit.className = "currency-unit"; unit.textContent = "VNĐ";
-    const amount = difference < 0n
-      ? `Còn thiếu: ${(-difference).toLocaleString("vi-VN")}`
-      : `Tiền thừa: ${difference.toLocaleString("vi-VN")}`;
-    preview.replaceChildren(document.createTextNode(amount), unit);
+    const shortfall = difference < 0n;
+    changeLabel.textContent = shortfall ? "Còn thiếu" : "Tiền thừa";
+    changeAmount.textContent = (shortfall ? -difference : difference).toLocaleString("vi-VN");
+    changeCard.dataset.state = shortfall ? "shortfall" : "change";
+    changeCard.hidden = false;
   };
   cashInput.addEventListener("input", update);
   update();

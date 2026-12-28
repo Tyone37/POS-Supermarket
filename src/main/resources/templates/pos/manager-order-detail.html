@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/pos :: head('Chi tiết đơn hàng')}"></head>
+<body class="pos-app">
+<a class="skip" href="#main-content">Đến nội dung chính</a>
+<div class="frame">
+  <aside th:replace="~{layout/pos :: sidebar}"></aside>
+  <button class="nav-scrim" type="button" data-close-menu aria-label="Đóng menu"></button>
+  <div class="workspace">
+    <header th:replace="~{layout/pos :: header}"></header>
+    <main class="page stack" id="main-content" tabindex="-1" data-current-page="orders"
+          th:with="order=${detail.order}">
+      <div class="pagehead">
+        <h1 th:text="'Đơn hàng ' + ${order.code}"></h1>
+        <a class="btn" th:href="@{/orders}">Về danh sách đơn hàng</a>
+      </div>
+      <section class="card" aria-label="Thông tin đơn hàng">
+        <dl class="formgrid">
+          <div><dt>Thu ngân</dt><dd th:text="${order.cashier}"></dd></div>
+          <div><dt>Ca</dt><dd th:text="${order.shift}"></dd></div>
+          <div><dt>Thời gian lập</dt><dd th:text="${@posTime.format(order.createdAt)}"></dd></div>
+          <div><dt>Trạng thái</dt><dd><span th:replace="~{pos/manager-orders :: orderStatus(${order.status})}"></span></dd></div>
+          <div th:if="${detail.paidAt != null}"><dt>Thanh toán lúc</dt><dd th:text="${@posTime.format(detail.paidAt)}"></dd></div>
+          <div th:if="${detail.cancelledAt != null}"><dt>Hủy lúc</dt><dd th:text="${@posTime.format(detail.cancelledAt)}"></dd></div>
+          <div th:if="${detail.cancellationReason != null}"><dt>Lý do hủy</dt><dd th:text="${detail.cancellationReason}"></dd></div>
+          <div><dt>Tạm tính</dt><dd th:text="${#numbers.formatDecimal(detail.subtotal,1,'POINT',2,'COMMA')} + ' ₫'"></dd></div>
+          <div><dt>Giảm giá</dt><dd th:text="${#numbers.formatDecimal(detail.discount,1,'POINT',2,'COMMA')} + ' ₫'"></dd></div>
+          <div><dt>Tổng tiền</dt><dd><strong th:text="${#numbers.formatDecimal(order.total,1,'POINT',2,'COMMA')} + ' ₫'"></strong></dd></div>
+        </dl>
+      </section>
+      <section class="card table-card" aria-label="Dòng hàng">
+        <div class="empty" th:if="${detail.items.isEmpty()}"><h2>Đơn hàng chưa có sản phẩm</h2></div>
+        <div class="tablewrap" th:unless="${detail.items.isEmpty()}">
+          <table>
+            <thead><tr><th>Sản phẩm</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+            <tbody>
+              <tr th:each="item : ${detail.items}">
+                <td data-label="Sản phẩm" th:text="${item.product_name_snapshot}"></td>
+                <td data-label="Số lượng" th:text="${item.quantity.stripTrailingZeros().toPlainString() + ' ' + item.unit_code_snapshot}"></td>
+                <td data-label="Đơn giá" class="number" th:text="${#numbers.formatDecimal(item.unit_price,1,'POINT',2,'COMMA')} + ' ₫'"></td>
+                <td data-label="Thành tiền" class="number" th:text="${#numbers.formatDecimal(item.line_total,1,'POINT',2,'COMMA')} + ' ₫'"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+</body>
+</html>

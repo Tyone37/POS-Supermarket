@@ -9,73 +9,148 @@
   <script th:src="@{/js/ui-shell.js}" defer></script>
 </head>
 <body class="pos-login">
-  <div class="login-layout">
-    <!-- Left Hero Panel -->
-    <section class="login-hero">
-      <div class="pos-brand">
-        <span class="pos-wordmark">POS<span class="pos-wordmark-dot"></span></span>
-        <span class="pos-brand-caption">BÁN HÀNG TẠI QUẦY · SIÊU THỊ</span>
-      </div>
+  <div class="login-ambient" aria-hidden="true">
+    <span class="login-orb login-orb-a"></span>
+    <span class="login-orb login-orb-b"></span>
+  </div>
 
-      <div>
-        <h1>Bán hàng gọn gàng.<br>Quản lý nhẹ nhàng.</h1>
-        <p>Hệ thống bán hàng và kiểm soát ca làm việc chuẩn hóa cho thu ngân, quản lý cửa hàng và quản trị viên.</p>
+  <div class="login-shell">
+    <div class="login-box">
+      <!-- Left Editorial Panel (Neutral Noel × Tết Blend: Deep Pine, Velvet Burgundy & Champagne Gold) -->
+      <section class="login-hero" aria-label="Giới thiệu hệ thống POS Supermarket">
+        <!-- Subtle animated vector motif: blooming blossom branch + drifting line-art snowflakes -->
+        <svg class="login-festive-motif" viewBox="0 0 360 360" fill="none" aria-hidden="true">
+          <!-- Blossom branches (draw-in) -->
+          <path class="motif-branch" pathLength="100" d="M352 24C288 46 234 92 198 152C176 188 152 216 112 236" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          <path class="motif-branch motif-branch-2" pathLength="100" d="M254 86C258 58 274 36 302 22" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
+          <path class="motif-branch motif-branch-3" pathLength="100" d="M216 126C244 132 268 148 286 170" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
+          <!-- Blooming 5-petal blossoms -->
+          <g transform="translate(248 82)">
+            <g class="motif-blossom motif-blossom-1" stroke="currentColor" stroke-width="1.1">
+              <circle cx="0" cy="-10" r="5.5"/><circle cx="9.5" cy="-3.1" r="5.5"/><circle cx="5.9" cy="8.1" r="5.5"/>
+              <circle cx="-5.9" cy="8.1" r="5.5"/><circle cx="-9.5" cy="-3.1" r="5.5"/><circle cx="0" cy="0" r="2.2" fill="currentColor"/>
+            </g>
+          </g>
+          <g transform="translate(196 154)">
+            <g class="motif-blossom motif-blossom-2" stroke="currentColor" stroke-width="1.1">
+              <circle cx="0" cy="-8" r="4.3"/><circle cx="7.5" cy="-2.4" r="4.3"/><circle cx="4.6" cy="6.4" r="4.3"/>
+              <circle cx="-4.6" cy="6.4" r="4.3"/><circle cx="-7.5" cy="-2.4" r="4.3"/><circle cx="0" cy="0" r="1.8" fill="currentColor"/>
+            </g>
+          </g>
+          <g transform="translate(284 168)">
+            <g class="motif-blossom motif-blossom-3" stroke="currentColor" stroke-width="1.1">
+              <circle cx="0" cy="-6.8" r="3.6"/><circle cx="6.4" cy="-2.1" r="3.6"/><circle cx="3.9" cy="5.4" r="3.6"/>
+              <circle cx="-3.9" cy="5.4" r="3.6"/><circle cx="-6.4" cy="-2.1" r="3.6"/><circle cx="0" cy="0" r="1.5" fill="currentColor"/>
+            </g>
+          </g>
+          <!-- Pine needle sprigs -->
+          <path d="M326 156L344 142M326 156L348 156M326 156L342 170" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity="0.7"/>
+          <circle class="motif-bud" cx="302" cy="22" r="2.2" fill="currentColor" opacity="0.6"/>
+          <circle class="motif-bud" cx="152" cy="206" r="2" fill="currentColor" opacity="0.5"/>
+        </svg>
 
-        <div class="login-visual">
-          <div class="between">
-            <h3>Vận hành trong tầm tay</h3>
-            <span class="badge success"><span class="dot"></span>Sẵn sàng</span>
-          </div>
-          <div class="login-chart">
-            <i style="--h: 45%"></i>
-            <i style="--h: 68%"></i>
-            <i style="--h: 52%"></i>
-            <i class="active" style="--h: 96%"></i>
-            <i style="--h: 74%"></i>
-            <i style="--h: 88%"></i>
-            <i style="--h: 80%"></i>
+        <!-- Minimalist line-art falling snowflakes -->
+        <div class="login-snowfall" aria-hidden="true">
+          <svg class="snowflake" style="--x:12%; --s:13px; --d:15s; --delay:-4s; --drift:18px; --op:.22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>
+          <svg class="snowflake" style="--x:28%; --s:10px; --d:19s; --delay:-11s; --drift:-16px; --op:.18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>
+          <svg class="snowflake" style="--x:46%; --s:15px; --d:17s; --delay:-2s; --drift:22px; --op:.2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>
+          <svg class="snowflake" style="--x:63%; --s:11px; --d:14s; --delay:-7s; --drift:-14px; --op:.24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>
+          <svg class="snowflake" style="--x:76%; --s:16px; --d:20s; --delay:-14s; --drift:20px; --op:.26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>
+          <svg class="snowflake" style="--x:88%; --s:12px; --d:16s; --delay:-9s; --drift:-18px; --op:.22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>
+          <svg class="snowflake" style="--x:37%; --s:9px; --d:22s; --delay:-16s; --drift:14px; --op:.16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>
+          <svg class="snowflake" style="--x:82%; --s:10px; --d:13s; --delay:-5s; --drift:-12px; --op:.2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg>
+        </div>
+
+        <div class="login-hero-top">
+          <span class="login-kicker">POS SUPERMARKET · HỆ THỐNG BÁN LẺ</span>
+          <span class="login-visual-status">
+            <span class="login-live-dot" aria-hidden="true"></span>
+            Hệ thống sẵn sàng
+          </span>
+        </div>
+
+        <div class="login-hero-body">
+          <h1>Vận hành tinh gọn.<br>Kiểm soát trọn ca.</h1>
+          <p>Quản trị quầy thu ngân, tồn kho, khuyến mãi và đối soát doanh thu trên một nền tảng chuẩn hóa cho siêu thị.</p>
+
+          <div class="login-visual" aria-hidden="true">
+            <div class="login-visual-head">
+              <div>
+                <span class="login-visual-eyebrow">NHỊP BÁN HÀNG TRONG CA</span>
+                <h3>Lưu lượng doanh thu theo giờ</h3>
+              </div>
+            </div>
+            <div class="login-chart">
+              <i style="--h: 40%; --i: 0"><span>08h</span></i>
+              <i style="--h: 62%; --i: 1"><span>10h</span></i>
+              <i style="--h: 54%; --i: 2"><span>12h</span></i>
+              <i class="active" style="--h: 92%; --i: 3"><span>14h</span></i>
+              <i style="--h: 70%; --i: 4"><span>16h</span></i>
+              <i style="--h: 84%; --i: 5"><span>18h</span></i>
+              <i style="--h: 76%; --i: 6"><span>20h</span></i>
+            </div>
           </div>
         </div>
-      </div>
 
-      
-    </section>
+      </section>
 
-    <!-- Right Login Form -->
-    <section class="login-form">
-      <div class="login-card">
-        <span class="badge">Đăng nhập hệ thống</span>
-        <h2>Chào mừng trở lại</h2>
-        <p class="subtitle">Đăng nhập tài khoản được cấp để vào đúng không gian làm việc.</p>
-
-        <!-- Messages -->
-        <div th:if="${param.error != null and param.error[0] == 'locked'}" class="notice danger" role="alert">
-          <div><strong>Tài khoản đã bị khóa:</strong> Không thể đăng nhập vào hệ thống. Vui lòng liên hệ quản trị viên để được hỗ trợ.</div>
-        </div>
-        <div th:if="${param.error != null and param.error[0] != 'locked'}" class="notice danger" role="alert">
-          <div><strong>Đăng nhập thất bại:</strong> Tên đăng nhập hoặc mật khẩu không chính xác. Vui lòng thử lại.</div>
-        </div>
-        <div th:if="${param.logout != null}" class="notice success" role="status">
-          <div><strong>Đã đăng xuất:</strong> Phiên làm việc của bạn đã kết thúc an toàn.</div>
-        </div>
-
-        <form th:action="@{/login}" method="post">
-          <div class="field">
-            <label for="username">Tên đăng nhập</label>
-            <input id="username" name="username" autocomplete="username" maxlength="100" placeholder="Ví dụ: cashier, manager, admin" required autofocus>
+      <!-- Right Login Form Panel -->
+      <section class="login-form">
+        <div class="login-card">
+          <div class="login-card-head">
+            <span class="login-card-badge">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              Đăng nhập hệ thống
+            </span>
+            <h2>Chào mừng trở lại</h2>
+            <p class="subtitle">Sử dụng tài khoản nội bộ được cấp để truy cập không gian làm việc của bạn.</p>
           </div>
-          <div class="field">
-            <label for="password">Mật khẩu</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu của bạn" required>
-            <div class="field-hint">Mật khẩu phân biệt chữ hoa và chữ thường.</div>
+
+          <!-- Messages -->
+          <div th:if="${param.error != null and param.error[0] == 'locked'}" class="notice danger" role="alert">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>
+            <div><strong>Tài khoản đã bị khóa:</strong> Không thể đăng nhập vào hệ thống. Vui lòng liên hệ quản trị viên để được hỗ trợ.</div>
           </div>
-          <button type="submit" class="btn primary full">
-            Vào không gian làm việc
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-          </button>
-        </form>
-      </div>
-    </section>
+          <div th:if="${param.error != null and param.error[0] != 'locked'}" class="notice danger" role="alert">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 17H3L12 3Z"/><path d="M12 9v4M12 17h.01"/></svg>
+            <div><strong>Đăng nhập thất bại:</strong> Tên đăng nhập hoặc mật khẩu không chính xác. Vui lòng thử lại.</div>
+          </div>
+          <div th:if="${param.logout != null}" class="notice success" role="status">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+            <div><strong>Đã đăng xuất:</strong> Phiên làm việc của bạn đã kết thúc an toàn.</div>
+          </div>
+
+          <form th:action="@{/login}" method="post" class="login-fields">
+            <div class="field">
+              <label for="username">Tên đăng nhập</label>
+              <div class="login-input-wrap">
+                <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+                <input id="username" name="username" autocomplete="username" maxlength="100" placeholder="Nhập tên đăng nhập (vd: cashier, manager)" required autofocus>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="password">Mật khẩu</label>
+              <div class="login-input-wrap login-input-password">
+                <svg class="login-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required>
+              </div>
+              <div class="field-hint">Mật khẩu phân biệt chữ hoa và chữ thường.</div>
+            </div>
+
+            <button type="submit" class="btn primary full login-submit">
+              <span>Vào không gian làm việc</span>
+              <svg class="login-submit-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </button>
+          </form>
+
+          <div class="login-card-foot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z"/></svg>
+            <span>Phiên làm việc được bảo vệ và phân quyền theo tài khoản.</span>
+          </div>
+        </div>
+      </section>
+    </div>
   </div>
 </body>
 </html>

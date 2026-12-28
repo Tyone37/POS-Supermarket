@@ -55,7 +55,9 @@ VALUES
  ('cashier', '$2a$10$QbMKd6d7ZgrRd8SuRI.5kei.a9WdRv.vF/Jj0JCUpepDlSx8SgHEK', 'Trần Minh Anh (Thu ngân)', (SELECT id FROM roles WHERE code='CASHIER' LIMIT 1), 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
  ('manager', '$2a$10$QbMKd6d7ZgrRd8SuRI.5kei.a9WdRv.vF/Jj0JCUpepDlSx8SgHEK', 'Nguyễn Lan (Quản lý)', (SELECT id FROM roles WHERE code='MANAGER' LIMIT 1), 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
  ('admin',   '$2a$10$QbMKd6d7ZgrRd8SuRI.5kei.a9WdRv.vF/Jj0JCUpepDlSx8SgHEK', 'Vũ Hoài Nam (Quản trị)', (SELECT id FROM roles WHERE code='ADMIN' LIMIT 1), 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-ON DUPLICATE KEY UPDATE full_name=VALUES(full_name);
+ON DUPLICATE KEY UPDATE
+  password_hash=VALUES(password_hash),
+  full_name=VALUES(full_name);
 
 -- 7. Gán nhân viên cho thu ngân (để mở ca)
 INSERT INTO employees(account_id, employee_code)

@@ -16,6 +16,7 @@ Production code không dùng JdbcClient, JdbcTemplate hoặc SQL native.
 
 Dùng MySQL >= 8.0.16. Với DB rỗng, áp `database/schema.sql` rồi `database/seed.sql`.
 Với DB cũ, rà soát/sao lưu rồi áp `database/migrations/001-sprint-1.sql` theo hướng dẫn trong file; không chạy lại schema tạo bảng.
+Với DB Sprint 3 đang dùng, xem cách cập nhật và đối soát trong [hướng dẫn trả / đổi hàng](docs/returns-exchanges.md).
 Seed bổ sung danh mục mặc định UNCLASSIFIED/CAI. `database/dev-sample-data.sql` là dữ liệu demo riêng, không phải migration và không dùng cho dữ liệu thật.
 
 JPA dùng `ddl-auto=validate`, `open-in-view=false`, JDBC timezone UTC. Không tự tạo/xóa/sửa schema hoặc tự chạy SQL init.
@@ -50,37 +51,13 @@ Các trang workspace điều hướng tới nghiệp vụ theo role.
 | Vai trò | Màn hình |
 |---|---|
 | CASHIER | /shifts, /sales và hóa đơn do mình phát hành |
-| MANAGER | /products và xem hóa đơn |
-| ADMIN | /accounts |
+| MANAGER | /dashboard, /products, /promotions, /orders, /invoices, /shifts/history, /reports và /returns/approvals |
+| ADMIN | /accounts, /permissions, /invoices và /shifts/history |
+
+Quản lý mở `/dashboard` sau khi đăng nhập để xem số liệu theo giờ Việt Nam. Trang `/permissions` là ma trận tra cứu theo vai trò cho quản trị viên, dùng chung quy tắc với Spring Security.
 
 Phạm vi hiện tại có: tạo sản phẩm/ảnh HTTPS, xem/mở ca, tạo DRAFT theo request key, quét/tìm/gộp hàng,
 đổi lượng/xóa có xác nhận, hủy với lý do, checkout CASH/BANK_TRANSFER, invoice snapshot và xem/in.
 Chuyển khoản cần cấu hình tài khoản nhận và xác nhận thực tế theo hợp đồng hiện hành; không giả xác nhận nhận tiền.
 Dòng có promotion/discount sẵn không đổi lượng khi chưa có engine tính lại; vẫn có thể xóa.
 Chưa có chức năng đóng ca, engine khuyến mãi hoặc hóa đơn điện tử.
-
-## Kiểm chứng và bàn giao
-
-Test dùng JUnit 5, Mockito và Spring Security Test. Tách theo **14 user story Sprint 1**,
-đặt tên `Scrum24DangNhapTest`, `Scrum25DangXuatTest`... Bảng đầy đủ: [src/test/README.md](src/test/README.md).
-Các unit test nghiệp vụ nằm trong `src/test/java/pos/service`.
-Test đăng nhập, đăng xuất và phân quyền nằm trong `src/test/java/pos/controller`, sử dụng
-cấu hình MockMvc dùng chung trong `SecurityTestSupport` và SecurityConfig/Thymeleaf thật.
-Chỉ mock dữ liệu repository, không cần MySQL và không sửa dữ liệu ứng dụng.
-Tổng 95 ca, bao gồm 90 ca giữ nguyên và 5 ca bổ sung cho hai story tạo/xem hóa đơn.
-
-Ứng dụng cấu hình hết phiên sau 30 phút không hoạt động. Test phiên cũ chỉ mô phỏng cookie
-không có session hợp lệ; không đo thời gian hết hạn thực tế của Tomcat.
-Hiện có thông báo sai đăng nhập, tài khoản khóa, đăng xuất; chưa có thông báo riêng “Phiên đã hết hạn”.
-
-```powershell
-mvn.cmd -B test
-# Chạy test và đóng gói, giống CI:
-mvn.cmd -B verify
-# Chỉ chạy một nhóm:
-mvn.cmd -B "-Dtest=Scrum42ThanhToanTest" test
-```
-
-Kết quả chi tiết nằm trong `target/surefire-reports`. CI chạy `mvn -B verify`, không bỏ qua test.
-Unit test với mock không chứng minh transaction rollback, khóa/unique constraint hoặc tính đúng khi nhiều quầy gửi đồng thời.
-Những phần đó cần integration test trên MySQL riêng và kiểm thử giao diện/nghiệm thu AC.

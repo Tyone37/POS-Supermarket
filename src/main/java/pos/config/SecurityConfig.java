@@ -14,6 +14,7 @@ import pos.repository.AccountRepository;
 
 @Configuration
 public class SecurityConfig {
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -24,7 +25,8 @@ public class SecurityConfig {
         // Check credentials before account status so a wrong password does not disclose locked accounts.
         var provider = new DaoAuthenticationProvider(users);
         provider.setPasswordEncoder(encoder);
-        provider.setPreAuthenticationChecks(user -> { });
+        provider.setPreAuthenticationChecks(user -> {
+        });
         provider.setPostAuthenticationChecks(user -> {
             if (!user.isEnabled()) {
                 throw new org.springframework.security.authentication.DisabledException("Tài khoản đã bị khóa.");
@@ -35,26 +37,24 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, DaoAuthenticationProvider provider,
-                                                   AccountRepository accounts)
+            AccountRepository accounts)
             throws Exception {
         http.authenticationProvider(provider)
-                .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/login", "/css/**", "/js/**", "/img/**", "/assets/**", "/demo/**", "/error").permitAll()
-                        .requestMatchers("/workspace/cashier").hasRole("CASHIER")
-                        .requestMatchers("/workspace/manager").hasRole("MANAGER")
-                        .requestMatchers("/workspace/admin").hasRole("ADMIN")
-                        .requestMatchers("/accounts", "/accounts/**").hasRole("ADMIN")
-                        .requestMatchers("/products", "/products/**").hasRole("MANAGER")
-                        .requestMatchers("/shifts", "/shifts/**", "/sales", "/sales/**").hasRole("CASHIER")
-                        .requestMatchers("/invoices/**").hasAnyRole("CASHIER", "MANAGER")
-                        .requestMatchers("/").authenticated()
-                        .anyRequest().denyAll())
+                .authorizeHttpRequests(requests -> {
+                    requests.requestMatchers("/login", "/css/**", "/js/**", "/img/**", "/assets/**", "/demo/**", "/error").permitAll()
+                            .requestMatchers("/workspace/cashier").hasRole("CASHIER")
+                            .requestMatchers("/workspace/manager").hasRole("MANAGER")
+                            .requestMatchers("/workspace/admin").hasRole("ADMIN");
+                    for (var access : WorkspaceAccess.values()) {
+                        requests.requestMatchers(access.paths()).hasAnyRole(access.roles());
+                    }
+                    requests.requestMatchers("/").authenticated().anyRequest().denyAll();
+                })
                 .addFilterBefore(new ActiveAccountFilter(accounts), AuthorizationFilter.class)
                 .formLogin(form -> form.loginPage("/login")
                         .defaultSuccessUrl("/", true)
                         .failureHandler((request, response, exception) -> {
-                            String reason = exception instanceof
-                                    org.springframework.security.authentication.DisabledException ? "locked" : "invalid";
+                            String reason = exception instanceof org.springframework.security.authentication.DisabledException ? "locked" : "invalid";
                             response.sendRedirect(request.getContextPath() + "/login?error=" + reason);
                         }).permitAll())
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout")

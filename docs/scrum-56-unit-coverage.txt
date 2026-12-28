@@ -1,0 +1,42 @@
+Rà soát unit test SCRUM-56 (2026-12-09)
+Yêu cầu: https://toannguyen260905.atlassian.net/browse/SCRUM-56
+
+Phạm vi: JUnit với repository mock và kiểm tra ngữ nghĩa HQL, không thực thi SQL.
+
+AC1 - Cộng gộp và xếp hạng sản phẩm:
+  Scrum56TopProductsQueryTest kiểm tra HQL hợp lệ và hợp đồng sắp xếp số lượng,
+  doanh thu, tên, ID; lọc hóa đơn ISSUED / đơn PAID / thanh toán SUCCESS.
+  Đây là kiểm tra hợp đồng truy vấn, CHƯA chứng minh kết quả trên MySQL.
+  Phân trang do service xử lý: trang âm, trang giữa, trang quá lớn,
+  mốc 25/26/50/51 sản phẩm, thứ hạng liên tục và chuyển đủ dữ liệu ba trang.
+  Service test dùng dữ liệu repository đã xếp hạng; không tự giả lập thuật toán SQL.
+
+AC2 - Một sản phẩm trên nhiều hóa đơn, doanh thu sau giảm:
+  Query test kiểm tra sum(quantity), sum(lineTotal), phân nhóm theo productId.
+  Chưa xác minh cộng gộp bằng dữ liệu hóa đơn thật. Không coi mock là bằng chứng AC2 đạt.
+
+AC3 - Tên/giá lịch sử:
+  Query test kiểm tra dùng snapshot, không join giá/tên hiện tại trong ProductEntity.
+  View test kiểm tra tên có ký tự cần escape, số lượng lẻ, doanh thu sau giảm.
+  Chưa thực hiện đổi tên/giá catalog rồi đối chiếu kết quả truy vấn trên MySQL.
+
+AC4 - Không có dữ liệu:
+  Service trả trang rỗng, không truy vấn dữ liệu trang khi count=0.
+  View hiện có kiểm tra thông báo không có sản phẩm bán trong kỳ.
+
+Phần dùng chung: kiểm tra ngày đầu/cuối UTC+7, khoảng ngày không hợp lệ,
+quyền truy cập báo cáo và chỉ số chung được giữ trong bộ test báo cáo hiện có.
+Tách kiểm tra hiển thị bảng khỏi kiểm tra link phân trang để nhận diện lỗi độc lập.
+
+Thống kê:
+  Scrum56TopProductsTest: 11 lượt JUnit (parameterized được tính theo bộ dữ liệu).
+  Scrum56TopProductsQueryTest: 2 lượt JUnit.
+  SalesReportViewTest: 4 lượt có tên scrum56 (2 hiển thị/điều hướng, 2 phân quyền).
+  Không cộng các test dùng chung vào số test riêng của SCRUM-56.
+
+Phần còn cần tester/integration xác minh:
+  - Nhiều SKU: lượng khác nhau; cùng lượng khác doanh thu; cùng cả hai khác tên.
+  - Một SKU lặp trên nhiều hóa đơn có giảm giá; tên lịch sử thay đổi trong kỳ.
+  - Hóa đơn ngoài biên thời gian, chưa hoàn tất, phiếu trả riêng và hóa đơn đổi mới.
+  - SQL thực thi trên phiên bản MySQL triển khai và kết quả không trùng giữa các trang.
+Không đánh dấu toàn bộ Acceptance Criteria PASS chỉ từ unit test.

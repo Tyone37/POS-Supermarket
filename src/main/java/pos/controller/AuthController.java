@@ -34,7 +34,7 @@ public class AuthController {
 
     @GetMapping("/workspace/manager")
     public String manager(Model model) {
-        return "redirect:/products";
+        return "redirect:/dashboard";
     }
 
     @GetMapping("/workspace/admin")

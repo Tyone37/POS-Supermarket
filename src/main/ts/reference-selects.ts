@@ -4,7 +4,7 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const matches=(text,query)=>String(text??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(String(query??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());
 const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const icon=name=>`<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${name==='check'?'<path d="m5 12 4 4L20 5"/>':'<path d="m9 5 7 7-7 7"/>'}</svg>`;
+const icon=name=>`<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${name==='check'?'<path d="m5 12 4 4L20 5"/>':name==='search'?'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>':'<path d="m9 5 7 7-7 7"/>'}</svg>`;
 // Progressively enhanced selects keep the original form values/change handlers.
 // The visible trigger/listbox are fully custom; the native popup never opens.
 let activeSelect=null;
@@ -48,5 +48,6 @@ window.addEventListener('resize',()=>activeSelect?.reposition());
 window.addEventListener('scroll',()=>activeSelect?.reposition(),true);
 
 
+window.enhancePosSelects=enhanceSelects;
 enhanceSelects();
 })();

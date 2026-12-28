@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout/pos :: head('Phân quyền theo vai trò')}"></head>
+<body class="pos-app">
+<a class="skip" href="#main-content">Đến nội dung chính</a>
+<div class="frame">
+  <aside th:replace="~{layout/pos :: sidebar}"></aside>
+  <button class="nav-scrim" type="button" data-close-menu aria-label="Đóng menu"></button>
+  <div class="workspace">
+    <header th:replace="~{layout/pos :: header}"></header>
+    <main class="page stack" id="main-content" tabindex="-1" data-current-page="permissions">
+      <div class="pagehead">
+        <div><h1>Phân quyền theo vai trò</h1><p>Ma trận tra cứu quyền chức năng đang được máy chủ áp dụng.</p></div>
+        <a class="btn" th:href="@{/accounts}">Quản lý tài khoản</a>
+      </div>
+      <section class="card table-card" aria-label="Ma trận chức năng">
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th scope="col">Chức năng</th><th scope="col">Thu ngân</th><th scope="col">Quản lý</th><th scope="col">Quản trị viên</th></tr></thead>
+            <tbody>
+              <tr th:each="rule : ${accessRules}">
+                <th scope="row" th:text="${rule.label()}"></th>
+                <td data-label="Thu ngân"><span class="badge" th:classappend="${rule.allows('CASHIER') ? 'success' : 'neutral'}"
+                    th:text="${rule.allows('CASHIER') ? 'Được phép' : 'Không có quyền'}"></span></td>
+                <td data-label="Quản lý"><span class="badge" th:classappend="${rule.allows('MANAGER') ? 'success' : 'neutral'}"
+                    th:text="${rule.allows('MANAGER') ? 'Được phép' : 'Không có quyền'}"></span></td>
+                <td data-label="Quản trị viên"><span class="badge" th:classappend="${rule.allows('ADMIN') ? 'success' : 'neutral'}"
+                    th:text="${rule.allows('ADMIN') ? 'Được phép' : 'Không có quyền'}"></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <p class="muted">Thu ngân tra cứu hóa đơn do mình phát hành. Việc sửa đơn, hoàn tiền và duyệt phiếu còn phụ thuộc vào ca, trạng thái và chủ sở hữu giao dịch.</p>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{layout/pos :: dialogs}"></th:block>
+</body>
+</html>

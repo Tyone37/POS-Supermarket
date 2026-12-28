@@ -85,7 +85,7 @@ class Scrum42ThanhToanTest {
                                         "Bánh",
                                         "status",
                                         "ACTIVE",
-                                        "stock_quantity",
+                                        "sale_price", new BigDecimal("20000.00"), "stock_quantity",
                                         new BigDecimal("10"),
                                         "reserved_quantity",
                                         BigDecimal.ZERO,
@@ -141,4 +141,5 @@ class Scrum42ThanhToanTest {
         assertThrows(BusinessException.class, () -> service.pay("cashier", 10L, form));
         verify(db, never()).markPaid(anyLong(), any());
     }
+
 }

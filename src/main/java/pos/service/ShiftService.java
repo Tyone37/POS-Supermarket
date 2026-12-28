@@ -8,6 +8,8 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import pos.dto.ShiftInvoice;
+import pos.dto.ShiftSummary;
 import pos.exception.BusinessException;
 import pos.repository.PosRepository;
 
@@ -20,6 +22,25 @@ public class ShiftService {
     public Optional<Map<String, Object>> current(String username) {
         var actor = PosSupport.actor(db, username, "CASHIER");
         return db.latestShift(employeeId(PosSupport.id(actor, "id")));
+    }
+
+    @Transactional
+    public ShiftSummary summary(String username) {
+        var actor = PosSupport.actor(db, username, "CASHIER");
+        var shift = db.latestShift(employeeId(PosSupport.id(actor, "id"))).orElse(null);
+        if (shift == null || !"OPEN".equals(shift.get("status"))) {
+            return new ShiftSummary(shift, List.of(), BigDecimal.ZERO, BigDecimal.ZERO);
+        }
+
+        long shiftId = PosSupport.id(shift, "id");
+        long accountId = PosSupport.id(actor, "id");
+        var invoices = db.completedShiftInvoices(shiftId, accountId);
+        BigDecimal grossRevenue = invoices.stream().map(ShiftInvoice::totalAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal returned = db.completedShiftReturns(shiftId, accountId);
+        BigDecimal revenue = grossRevenue.subtract(returned == null ? BigDecimal.ZERO : returned);
+        BigDecimal cashRevenue = invoices.stream().map(ShiftInvoice::cashAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new ShiftSummary(shift, invoices, revenue, cashRevenue);
     }
 
     public List<Map<String, Object>> registers() { return db.registers(); }
@@ -35,7 +56,14 @@ public class ShiftService {
         long employee = employeeId(PosSupport.id(actor, "id"));
         BigDecimal cash = PosSupport.money(openingCash, "Tiền đầu ca");
         String request = PosSupport.requestKey(key);
-        if (register == null || db.registers().stream().noneMatch(row -> PosSupport.id(row, "id") == register)) {
+        if (register == null) {
+            throw new BusinessException("Vui lòng chọn quầy đang hoạt động.");
+        }
+        var lockedRegister = db.registerById(register, true);
+        boolean activeRegister = lockedRegister.isPresent()
+                ? "ACTIVE".equals(lockedRegister.get().get("status"))
+                : db.registers().stream().anyMatch(row -> PosSupport.id(row, "id") == register);
+        if (!activeRegister) {
             throw new BusinessException("Vui lòng chọn quầy đang hoạt động.");
         }
         var replay = db.shiftByKey(request);
@@ -50,6 +78,9 @@ public class ShiftService {
         var latest = db.latestShift(employee);
         if (latest.isPresent() && "OPEN".equals(latest.get().get("status"))) {
             return PosSupport.id(latest.get(), "id");
+        }
+        if (db.registerHasOpenShift(register)) {
+            throw new BusinessException("Quầy này đang có ca làm việc chưa kết thúc. Vui lòng chọn quầy khác.");
         }
         return db.createShift(PosSupport.number("CA-"), employee, register, cash, request, PosSupport.now());
     }

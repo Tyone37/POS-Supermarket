@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -50,7 +51,9 @@ public class PosController {
 
     @GetMapping("/shifts")
     public String shifts(Principal actor, Model model) {
-        model.addAttribute("shift", shifts.current(actor.getName()).orElse(null));
+        var summary = shifts.summary(actor.getName());
+        model.addAttribute("shift", summary.shift());
+        model.addAttribute("summary", summary);
         model.addAttribute("registers", shifts.registers());
         return "pos/shifts";
     }
@@ -69,18 +72,21 @@ public class PosController {
             model.addAttribute("error", ex.getMessage());
             model.addAttribute("openingCash", openingCash);
             model.addAttribute("registerId", registerId);
-            model.addAttribute("requestKey", openRequestKey);
             return shifts(actor, model);
         }
     }
 
     @GetMapping("/products")
     public String products(@RequestParam(defaultValue = "") String q,
-                           @RequestParam(required = false) Long category, Model model) {
-        model.addAttribute("products", catalog.search(q, category, false));
+                           @RequestParam(required = false) Long category,
+                           @RequestParam(defaultValue = "") String status, Model model) {
+        model.addAttribute("products", status.isBlank()
+                ? catalog.search(q, category, false)
+                : catalog.searchByStatus(q, category, status));
         model.addAttribute("categories", catalog.categories());
         model.addAttribute("units", catalog.units());
         model.addAttribute("q", q);
+        model.addAttribute("status", status);
         return "pos/products";
     }
 
@@ -95,7 +101,37 @@ public class PosController {
             response.setStatus(400);
             model.addAttribute("error", ex instanceof BusinessException ? ex.getMessage() : "Mã vạch hoặc SKU đã tồn tại.");
             model.addAttribute("form", form);
-            return products("", null, model);
+            return products("", null, "", model);
+        }
+    }
+
+    @GetMapping("/products/delete")
+    public String deleteProductsPage(@RequestParam(defaultValue = "") String q, Model model) {
+        model.addAttribute("products", catalog.stoppedProducts(q));
+        model.addAttribute("q", q);
+        return "pos/products-delete";
+    }
+
+    @GetMapping("/products/{id}/delete")
+    public String deleteProductConfirm(@PathVariable long id, Model model) {
+        var target = catalog.stoppedProduct(id);
+        return confirm(model, "Xóa vĩnh viễn sản phẩm " + target.get("name") + "?",
+                "/products/" + id + "/delete", "/products/delete", null);
+    }
+
+    @PostMapping("/products/{id}/delete")
+    public String deleteProduct(Principal actor, @PathVariable long id,
+                                @RequestParam(defaultValue = "false") boolean confirmed,
+                                Model model, jakarta.servlet.http.HttpServletResponse response,
+                                RedirectAttributes flash) {
+        try {
+            catalog.delete(actor.getName(), id, confirmed);
+            flash.addFlashAttribute("message", "Đã xóa vĩnh viễn sản phẩm khỏi danh mục.");
+            return "redirect:/products/delete";
+        } catch (BusinessException ex) {
+            response.setStatus(400);
+            model.addAttribute("error", ex.getMessage());
+            return deleteProductsPage("", model);
         }
     }
 
@@ -125,19 +161,30 @@ public class PosController {
     public String lockConfirm(Principal actor, @PathVariable long id, Model model) {
         var target = accounts.list(actor.getName()).stream().filter(row -> ((Number) row.get("id")).longValue() == id)
                 .findFirst().orElseThrow(() -> new BusinessException("Tài khoản không tồn tại."));
+        if (actor.getName().equals(target.get("username"))) {
+            throw new BusinessException("Không thể tự khóa tài khoản đang sử dụng.");
+        }
+        if ("LOCKED".equals(target.get("status"))) {
+            throw new BusinessException("Tài khoản này đã bị khóa trước đó.");
+        }
         return confirm(model, "Khóa tài khoản " + target.get("username") + "?", "/accounts/" + id + "/lock", "/accounts", null);
     }
 
     @PostMapping("/accounts/{id}/lock")
-    public String lock(Principal actor, @PathVariable long id, @RequestParam(defaultValue = "false") boolean confirmed) {
+    public String lock(Principal actor, @PathVariable long id, @RequestParam(defaultValue = "false") boolean confirmed,
+                       RedirectAttributes flash) {
         accounts.lock(actor.getName(), id, confirmed);
+        flash.addFlashAttribute("message", "Đã khóa tài khoản thành công.");
         return "redirect:/accounts";
     }
 
     @GetMapping("/sales")
-    public String sales(Principal actor, Model model) {
+    public String sales(Principal actor, Model model, RedirectAttributes flash) {
         var current = shifts.current(actor.getName());
-        if (current.isEmpty() || !"OPEN".equals(current.get().get("status"))) { return "redirect:/shifts"; }
+        if (current.isEmpty() || !"OPEN".equals(current.get().get("status"))) {
+            flash.addFlashAttribute("error", "Vui lòng mở ca làm việc trước khi xem Đơn hàng.");
+            return "redirect:/shifts";
+        }
         model.addAttribute("orders", sales.list(actor.getName()));
         model.addAttribute("shift", current.get());
         return "pos/orders";
@@ -150,10 +197,15 @@ public class PosController {
 
     @GetMapping("/sales/{id}")
     public String order(Principal actor, @PathVariable long id, @RequestParam(defaultValue = "") String q,
-                        @RequestParam(required = false) Long category, @RequestParam(defaultValue = "0") int page, Model model) {
+                        @RequestParam(required = false) Long category, @RequestParam(defaultValue = "0") int page,
+                        Model model, RedirectAttributes flash) {
         var order = sales.view(actor.getName(), id);
         if ("DRAFT".equals(order.get("status")) && !Boolean.TRUE.equals(order.get("shift_open"))) {
+            flash.addFlashAttribute("error", "Đơn hàng đang lập này thuộc ca đã kết thúc và không thể tiếp tục bán.");
             return "redirect:/shifts";
+        }
+        if (Boolean.TRUE.equals(order.get("promotion_removed"))) {
+            model.addAttribute("message", "Mã khuyến mãi đã hết hạn hoặc không còn hiệu lực. Đã gỡ mã và tính lại số tiền cần trả.");
         }
         model.addAttribute("order", order);
         model.addAttribute("items", sales.items(actor.getName(), id));
@@ -175,18 +227,77 @@ public class PosController {
 
     @PostMapping("/sales/{id}/quantity")
     public String quantity(Principal actor, @PathVariable long id, @RequestParam long itemId,
-                           @RequestParam String quantity, @RequestParam(defaultValue = "false") boolean confirmed) {
-        sales.quantity(actor.getName(), id, itemId, quantity, confirmed);
+                           @RequestParam String quantity, @RequestParam(defaultValue = "false") boolean confirmed,
+                           RedirectAttributes flash) {
+        try {
+            var update = sales.quantity(actor.getName(), id, itemId, quantity, confirmed);
+            if (update.confirmationRequired()) {
+                return "redirect:/sales/" + id + "/remove/" + itemId + "?stockChanged=true";
+            }
+            if (update.message() != null) {
+                flash.addFlashAttribute("message", update.message());
+            }
+        } catch (BusinessException exception) {
+            flash.addFlashAttribute("error", exception.getMessage());
+        }
+        return "redirect:/sales/" + id;
+    }
+
+    @PostMapping("/sales/{id}/discount/promotion-code")
+    public String applyPromotionCode(Principal actor, @PathVariable long id,
+                              @RequestParam(defaultValue = "") String promotionCode,
+                              @RequestParam(defaultValue = "false") boolean confirmed,
+                              RedirectAttributes flash) {
+        try {
+            sales.applyPromotionCode(actor.getName(), id, promotionCode, confirmed);
+            flash.addFlashAttribute("message", "Đã áp dụng mã khuyến mãi cho đơn hàng.");
+        } catch (BusinessException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/sales/" + id;
+    }
+
+    @PostMapping("/sales/{id}/discount/direct")
+    public String applyDirectDiscount(Principal actor, @PathVariable long id,
+                                      @ModelAttribute Forms.DirectDiscount form,
+                                      BindingResult errors,
+                                      RedirectAttributes flash) {
+        if (errors.hasErrors()) {
+            flash.addFlashAttribute("error", "Thông tin giảm giá không hợp lệ. Vui lòng kiểm tra dòng hàng và xác nhận.");
+            return "redirect:/sales/" + id;
+        }
+        try {
+            sales.applyDirectDiscount(actor.getName(), id, form);
+            flash.addFlashAttribute("message", "Đã áp dụng giảm giá trực tiếp.");
+        } catch (BusinessException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/sales/" + id;
+    }
+
+    @PostMapping("/sales/{id}/discount/clear")
+    public String clearDiscount(Principal actor, @PathVariable long id, RedirectAttributes flash) {
+        try {
+            sales.clearOrderDiscount(actor.getName(), id);
+            flash.addFlashAttribute("message", "Đã gỡ bỏ ưu đãi khỏi đơn hàng.");
+        } catch (BusinessException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
         return "redirect:/sales/" + id;
     }
 
     @GetMapping("/sales/{id}/remove/{itemId}")
-    public String removeConfirm(Principal actor, @PathVariable long id, @PathVariable long itemId, Model model) {
+    public String removeConfirm(Principal actor, @PathVariable long id, @PathVariable long itemId,
+                                @RequestParam(defaultValue = "false") boolean stockChanged, Model model) {
         var order = sales.view(actor.getName(), id);
         if (!Boolean.TRUE.equals(order.get("shift_open"))) { return "redirect:/shifts"; }
         if (!"DRAFT".equals(order.get("status"))) { return "redirect:/sales/" + id; }
         var item = sales.items(actor.getName(), id).stream().filter(row -> ((Number) row.get("id")).longValue() == itemId)
                 .findFirst().orElseThrow(() -> new BusinessException("Dòng sản phẩm không thuộc đơn hàng."));
+        if (stockChanged) {
+            model.addAttribute("error", "Sản phẩm đã hết hàng hoặc tồn khả dụng không đủ một đơn vị bán. "
+                    + "Chỉ xóa dòng sau khi bạn xác nhận; chọn Hủy bỏ để giữ nguyên giỏ.");
+        }
         return confirm(model, "Xóa " + item.get("product_name_snapshot") + " khỏi đơn?",
                 "/sales/" + id + "/remove", "/sales/" + id, itemId);
     }
@@ -221,8 +332,28 @@ public class PosController {
     }
 
     @GetMapping("/sales/{id}/checkout")
-    public String checkout(Principal actor, @PathVariable long id, Model model) {
+    public String checkout(Principal actor, @PathVariable long id, Model model, RedirectAttributes flash) {
         var order = sales.view(actor.getName(), id);
+        if ("DRAFT".equals(order.get("status")) && !Boolean.TRUE.equals(order.get("shift_open"))) {
+            return "redirect:/shifts";
+        }
+        if (Boolean.TRUE.equals(order.get("promotion_removed"))) {
+            flash.addFlashAttribute("message", "Mã khuyến mãi đã hết hạn. Đã gỡ và tính lại số tiền; vui lòng kiểm tra đơn trước khi thanh toán.");
+            return "redirect:/sales/" + id;
+        }
+        if ("DRAFT".equals(order.get("status"))) {
+            var issues = sales.checkoutIssues(actor.getName(), id);
+            if (!issues.isEmpty()) {
+                flash.addFlashAttribute("checkoutIssues", issues);
+                return "redirect:/sales/" + id;
+            }
+            // Re-read after checkout validation in case the promotion expired between the two checks.
+            order = sales.view(actor.getName(), id);
+            if (Boolean.TRUE.equals(order.get("promotion_removed"))) {
+                flash.addFlashAttribute("message", "Mã khuyến mãi đã hết hạn. Đã gỡ và tính lại số tiền; vui lòng kiểm tra đơn trước khi thanh toán.");
+                return "redirect:/sales/" + id;
+            }
+        }
         model.addAttribute("order", order);
         model.addAttribute("items", sales.items(actor.getName(), id));
         model.addAttribute("payments", sales.payments(actor.getName(), id));
@@ -238,15 +369,45 @@ public class PosController {
 
     @PostMapping("/sales/{id}/pay")
     public String pay(Principal actor, @PathVariable long id, @ModelAttribute Forms.Payment form, Model model,
-                      jakarta.servlet.http.HttpServletResponse response) {
+                      jakarta.servlet.http.HttpServletResponse response, RedirectAttributes flash) {
         try {
             return "redirect:/invoices/" + sales.pay(actor.getName(), id, form);
         } catch (BusinessException | DataIntegrityViolationException ex) {
+            String errorMessage = ex instanceof BusinessException ? ex.getMessage()
+                    : "Mã tham chiếu hoặc mã yêu cầu đã được sử dụng. Vui lòng kiểm tra lại giao dịch.";
+            var order = sales.view(actor.getName(), id);
+            if (!Boolean.TRUE.equals(order.get("shift_open"))) {
+                response.setStatus(400);
+                model.addAttribute("error", errorMessage);
+                return "pos/error";
+            }
+            if (Boolean.TRUE.equals(order.get("promotion_removed"))) {
+                flash.addFlashAttribute("error", errorMessage);
+                flash.addFlashAttribute("message", "Mã khuyến mãi đã hết hạn. Đã gỡ và tính lại số tiền; vui lòng kiểm tra đơn trước khi thanh toán.");
+                return "redirect:/sales/" + id;
+            }
+            if ("DRAFT".equals(order.get("status"))) {
+                var issues = sales.checkoutIssues(actor.getName(), id);
+                if (!issues.isEmpty()) {
+                    flash.addFlashAttribute("error", errorMessage);
+                    flash.addFlashAttribute("checkoutIssues", issues);
+                    return "redirect:/sales/" + id;
+                }
+            }
             response.setStatus(400);
-            model.addAttribute("error", ex instanceof BusinessException ? ex.getMessage()
-                    : "Mã tham chiếu hoặc mã yêu cầu đã được sử dụng. Vui lòng kiểm tra lại giao dịch.");
+            model.addAttribute("error", errorMessage);
             model.addAttribute("paymentForm", form);
-            return checkout(actor, id, model);
+            model.addAttribute("order", order);
+            model.addAttribute("items", sales.items(actor.getName(), id));
+            model.addAttribute("payments", sales.payments(actor.getName(), id));
+            model.addAttribute("invoiceId", sales.invoiceId(actor.getName(), id));
+            model.addAttribute("transfer", transfer);
+            model.addAttribute("configured", transfer.configured());
+            model.addAttribute("qr", transfer.qrUrl((BigDecimal) order.get("total_amount"), order.get("order_no").toString()));
+            model.addAttribute("cashKey", UUID.randomUUID().toString());
+            model.addAttribute("bankKey", UUID.randomUUID().toString());
+            model.addAttribute("failureKey", UUID.randomUUID().toString());
+            return "pos/checkout";
         }
     }
 

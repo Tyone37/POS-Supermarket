@@ -11,6 +11,8 @@ POS chạy Spring Boot và kết nối tới service MySQL qua mạng riêng Rai
 
 ## Vận hành
 
+Trên Railway, script bật `POS_WAIT_FOR_MYSQL=true`. Khi khởi động, Java thử mở kết nối MySQL trước khi chạy Spring Boot. Nếu mạng chưa sẵn sàng hoặc MySQL hết kết nối, các lần thử cách nhau 1, 2 rồi 3 giây với ngân sách chờ 60 giây. Lỗi xác thực hoặc thiếu database sẽ dừng ngay. Bước này không chạy lại giao dịch bán hàng và không giữ dịch vụ thức khi không có người dùng.
+
 Hibernate kiểm tra schema khi khởi động. Trước khi đổi schema, sao lưu MySQL và áp dụng migration phù hợp bằng tài khoản quản trị. Chỉ dùng database/schema.sql và database/seed.sql cho database mới trống. Không chạy dev-sample-data.sql trên dữ liệu hiện có.
 
 Kiểm tra /login và đăng nhập sau mỗi lần triển khai. Theo dõi dung lượng volume và tín dụng Free. Volume không thay thế bản sao lưu độc lập.

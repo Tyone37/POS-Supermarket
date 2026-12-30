@@ -72,6 +72,7 @@ CREATE TABLE shifts (
  closed_at DATETIME(3) NULL,
  opening_cash DECIMAL(18,2) NOT NULL,
  closing_revenue DECIMAL(18,2) NULL,
+ closing_cash_refunds DECIMAL(18,2) NULL,
  closing_cash_sales DECIMAL(18,2) NULL,
  closing_expected_cash DECIMAL(18,2) NULL,
  closing_actual_cash DECIMAL(18,2) NULL,
@@ -79,7 +80,7 @@ CREATE TABLE shifts (
  open_employee_id BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN status='OPEN' THEN employee_id ELSE NULL END) STORED,
  UNIQUE KEY uq_open_employee (open_employee_id),
  CHECK (opening_cash >= 0),
- CHECK ((status='OPEN' AND closed_at IS NULL AND closing_revenue IS NULL AND closing_cash_sales IS NULL AND closing_expected_cash IS NULL AND closing_actual_cash IS NULL AND closing_difference IS NULL) OR (status='CLOSED' AND closed_at IS NOT NULL AND closed_at >= opened_at AND closing_revenue IS NOT NULL AND closing_revenue >= 0 AND closing_cash_sales IS NOT NULL AND closing_cash_sales >= 0 AND closing_expected_cash IS NOT NULL AND closing_actual_cash IS NOT NULL AND closing_expected_cash >= 0 AND closing_actual_cash >= 0 AND closing_difference IS NOT NULL AND closing_difference = closing_actual_cash - closing_expected_cash AND closing_expected_cash = opening_cash + closing_cash_sales)),
+ CHECK ((status='OPEN' AND closed_at IS NULL AND closing_revenue IS NULL AND closing_cash_sales IS NULL AND closing_expected_cash IS NULL AND closing_actual_cash IS NULL AND closing_difference IS NULL) OR (status='CLOSED' AND closed_at IS NOT NULL AND closed_at >= opened_at AND closing_revenue IS NOT NULL AND closing_revenue >= 0 AND closing_cash_sales IS NOT NULL AND closing_cash_sales >= 0 AND closing_expected_cash IS NOT NULL AND closing_actual_cash IS NOT NULL AND closing_expected_cash >= 0 AND closing_actual_cash >= 0 AND closing_difference IS NOT NULL AND closing_difference = closing_actual_cash - closing_expected_cash AND closing_expected_cash = opening_cash + closing_cash_sales - COALESCE(closing_cash_refunds, 0))),
  FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE RESTRICT,
  FOREIGN KEY (register_id) REFERENCES registers(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -118,6 +119,8 @@ CREATE TABLE products (
  FOREIGN KEY (unit_id) REFERENCES units(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE promotions (
+ apply_scope VARCHAR(16) NOT NULL DEFAULT 'PRODUCT',
+ min_quantity INT NOT NULL DEFAULT 0,
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  code VARCHAR(20) NOT NULL UNIQUE,
  name VARCHAR(200) NOT NULL,
@@ -137,6 +140,10 @@ CREATE TABLE promotion_products (
  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE orders (
+ discount_mode VARCHAR(20) NOT NULL DEFAULT 'NONE',
+ coupon_code_snapshot VARCHAR(30) NULL,
+ approved_by BIGINT UNSIGNED NULL,
+ FOREIGN KEY (approved_by) REFERENCES accounts(id) ON DELETE RESTRICT,
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  order_no VARCHAR(30) NOT NULL UNIQUE,
  shift_id BIGINT UNSIGNED NOT NULL,

@@ -1,0 +1,8 @@
+# Disposable demonstration only. See deploy/railway/README.md.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "deploy/railway/Dockerfile"
+
+[deploy]
+healthcheckPath = "/login"
+healthcheckTimeout = 180

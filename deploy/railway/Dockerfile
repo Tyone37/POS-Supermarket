@@ -12,11 +12,10 @@ COPY src ./src
 RUN mvn -B -DskipTests package
 
 FROM eclipse-temurin:21-jre-noble
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends mysql-server-core-8.0 mysql-client-core-8.0 \
-    && rm -rf /var/lib/apt/lists/* && useradd --create-home demo
+RUN useradd --create-home demo
 WORKDIR /app
 COPY --from=build /app/target/pos-supermarket-*.jar app.jar
-COPY database/schema.sql database/seed.sql database/dev-sample-data.sql deploy/railway/start-demo.sh ./
+COPY deploy/railway/start-demo.sh ./
 USER demo
 EXPOSE 8080
 CMD ["sh", "start-demo.sh"]

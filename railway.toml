@@ -1,4 +1,4 @@
-# Disposable demonstration only. See deploy/railway/README.md.
+# External MySQL required. See deploy/railway/README.md.
 [build]
 builder = "DOCKERFILE"
 dockerfilePath = "deploy/railway/Dockerfile"

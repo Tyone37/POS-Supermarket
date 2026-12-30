@@ -2,10 +2,6 @@
 !src/
 !src/main/
 !src/main/**
-!database/
-!database/schema.sql
-!database/seed.sql
-!database/dev-sample-data.sql
 !deploy/
 !deploy/railway/
 !deploy/railway/start-demo.sh

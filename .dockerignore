@@ -1,0 +1,14 @@
+*
+!src/
+!src/main/
+!src/main/**
+!database/
+!database/schema.sql
+!database/seed.sql
+!database/dev-sample-data.sql
+!demo-accounts.sql
+!start-demo.sh
+!pom.xml
+!tsconfig.json
+!package*.json
+src/main/resources/application-local.properties
